@@ -229,19 +229,13 @@ payload cdbMongo::getPayload(string hash) {
        << " not found)";
   payload pl;
   pl.fComment = sspl.str();
-  
-  auto cursor_filtered =  fDB["payloads"].find(make_document(kvp("hash", hash)));
-  for (auto doc : cursor_filtered) {
-    assert(doc["_id"].type() == bsoncxx::type::k_oid);
-    pl.fHash    = doc["hash"].get_string().value.to_string();
-    pl.fComment = doc["comment"].get_string().value.to_string();
-    pl.fSchema  = doc["schema"].get_string().value.to_string();
-    pl.fDate    = doc["date"].get_string().value.to_string();
 
+  auto blobFromDoc = [&](bsoncxx::document::view doc) {
     bool fromGridFs = false;
-    if (doc.find("blobStorage") != doc.end()) {
+    if (doc.find("blobStorage") != doc.end() && doc["blobStorage"].type() == bsoncxx::type::k_string) {
       std::string bs = doc["blobStorage"].get_string().value.to_string();
-      if (bs == "gridfs" && doc.find("blobGridFsId") != doc.end()) {
+      if (bs == "gridfs" && doc.find("blobGridFsId") != doc.end()
+          && doc["blobGridFsId"].type() == bsoncxx::type::k_string) {
         std::string oidHex = doc["blobGridFsId"].get_string().value.to_string();
         try {
           bsoncxx::oid oid(oidHex);
@@ -267,11 +261,48 @@ payload cdbMongo::getPayload(string hash) {
         }
       }
     }
-    if (!fromGridFs && doc.find("BLOB") != doc.end()) {
+    if (!fromGridFs && doc.find("BLOB") != doc.end() && doc["BLOB"].type() == bsoncxx::type::k_string) {
       pl.fBLOB = base64_decode(doc["BLOB"].get_string().value.to_string());
     }
+  };
+
+  auto stringField = [](bsoncxx::document::view doc, const char* key) -> string {
+    if (doc.find(key) == doc.end() || doc[key].type() != bsoncxx::type::k_string) return "";
+    return doc[key].get_string().value.to_string();
+  };
+
+  auto cursor_filtered =  fDB["payloads"].find(make_document(kvp("hash", hash)));
+  for (auto doc : cursor_filtered) {
+    assert(doc["_id"].type() == bsoncxx::type::k_oid);
+    pl.fHash    = hash;
+    pl.fComment = stringField(doc, "comment");
+    pl.fSchema  = stringField(doc, "schema");
+    pl.fDate    = stringField(doc, "date");
+    string link = stringField(doc, "link");
+    if (!link.empty() && isPayloadHashBasename(link) && link != hash) {
+      pl.fLink = link;
+      bool found = false;
+      auto target = fDB["payloads"].find(make_document(kvp("hash", link)));
+      for (auto tdoc : target) {
+        string chained = stringField(tdoc, "link");
+        if (!chained.empty()) {
+          pl.fComment = "symlink target is itself a link: " + link;
+          pl.fBLOB.clear();
+        } else {
+          blobFromDoc(tdoc);
+        }
+        found = true;
+        break;
+      }
+      if (!found) {
+        pl.fComment = "symlink target not found: " + link;
+        pl.fBLOB.clear();
+      }
+    } else {
+      blobFromDoc(doc);
+    }
   }
-  
+
   return pl;
 }
 

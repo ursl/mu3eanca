@@ -114,10 +114,40 @@ void calAbs::readPayloadFromFile(string hash, string dir) {
   buffer << INS.rdbuf();
   INS.close();
   fPayloadString = buffer.str();
-  pl.fHash    = jsonGetString(fPayloadString, "hash");
+  pl.fHash    = hash;
   pl.fComment = jsonGetString(fPayloadString, "comment");
-  pl.fBLOB    = base64_decode(jsonGetString(fPayloadString, "BLOB"));
   pl.fSchema  = jsonGetString(fPayloadString, "schema");
+  string link = payloadLinkTarget(fPayloadString);
+  if (!link.empty() && link != hash) {
+    ifstream TGT;
+    string tsub = payloadSubPathFromHash(link);
+    string tfile = dir + "/" + tsub;
+    TGT.open(tfile);
+    if (TGT.fail() && tsub != link) {
+      tfile = dir + "/" + link;
+      TGT.clear();
+      TGT.open(tfile);
+    }
+    string targetJson;
+    if (TGT) {
+      std::stringstream tbuf;
+      tbuf << TGT.rdbuf();
+      TGT.close();
+      targetJson = tbuf.str();
+    }
+    if (targetJson.empty() || !payloadLinkTarget(targetJson).empty()) {
+      cout << "calAbs::readPayloadFromFile> symlink target missing or chained: "
+           << link << endl;
+      fError = "Error: symlink target missing or chained";
+      pl.fComment = fError + " " + link;
+      pl.fBLOB.clear();
+    } else {
+      pl.fBLOB = base64_decode(jsonGetString(targetJson, "BLOB"));
+      pl.fLink = link;
+    }
+  } else {
+    pl.fBLOB = base64_decode(jsonGetString(fPayloadString, "BLOB"));
+  }
 
   fTagIOVPayloadMap.insert(make_pair(hash, pl));
   if (fVerbose > 0) cout << "calAbs::readPayloadFromFile() Inserted "

@@ -52,6 +52,10 @@ std::string payloadSubPathFromHash(const std::string& hash);
 // Basename looks like tag_<tagname>_iov_<digits> (payload document hash / filename)
 bool isPayloadHashBasename(const std::string& name);
 
+// Payload JSON "link" value when it is a payload hash. Empty when absent.
+// A symlink document stores this instead of BLOB and names the real payload.
+std::string payloadLinkTarget(const std::string& jstring);
+
 // Last path component (works with '/' separators)
 std::string pathBaseName(const std::string& path);
 

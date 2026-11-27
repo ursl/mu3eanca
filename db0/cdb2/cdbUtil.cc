@@ -367,6 +367,23 @@ bool isPayloadHashBasename(const string& name) {
 
 
 // ----------------------------------------------------------------------
+string payloadLinkTarget(const string& jstring) {
+  const string key = "\"link\"";
+  string::size_type s0 = jstring.find(key);
+  if (s0 == string::npos) return "";
+  s0 = jstring.find(':', s0 + key.size());
+  if (s0 == string::npos) return "";
+  s0 = jstring.find('"', s0 + 1);
+  if (s0 == string::npos) return "";
+  string::size_type s1 = jstring.find('"', s0 + 1);
+  if (s1 == string::npos || s1 <= s0 + 1) return "";
+  string v = jstring.substr(s0 + 1, s1 - s0 - 1);
+  if (!isPayloadHashBasename(v)) return "";
+  return v;
+}
+
+
+// ----------------------------------------------------------------------
 string pathBaseName(const string& path) {
   if (path.empty()) return string();
   string::size_type p = path.rfind('/');
