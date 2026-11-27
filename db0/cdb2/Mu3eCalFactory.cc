@@ -172,9 +172,9 @@ calAbs* Mu3eCalFactory::createClassFromFile(string hash, string dir) {
   }
   
   a->readPayloadFromFile(hash, dir);
-  if (a->getError() == "Error: file not found") {
-    cout << "file ->" << dir << "/" << hash << "<- not found" << endl;
-    return 0;
+  if (a->getError().compare(0, 6, "Error:") == 0) {
+    cout << "Mu3eCalFactory::createClassFromFile> " << a->getError() << endl;
+    return a;
   }
   a->calculate(hash);
   

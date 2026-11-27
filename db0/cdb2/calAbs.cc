@@ -8,6 +8,7 @@
 #include <fstream>
 #include <sstream>
 #include <cstdlib>
+#include <vector>
 
 
 using namespace std;
@@ -119,21 +120,39 @@ void calAbs::readPayloadFromFile(string hash, string dir) {
   pl.fSchema  = jsonGetString(fPayloadString, "schema");
   string link = payloadLinkTarget(fPayloadString);
   if (!link.empty() && link != hash) {
-    ifstream TGT;
+    // `dir` is whatever the caller opened the source file from: the block
+    // directory (.../TAG/0024/), the tag directory, or the payloads root.
+    // The target lives in its own block under the same tag.
     string tsub = payloadSubPathFromHash(link);
-    string tfile = dir + "/" + tsub;
-    TGT.open(tfile);
-    if (TGT.fail() && tsub != link) {
-      tfile = dir + "/" + link;
-      TGT.clear();
-      TGT.open(tfile);
+    string srcDir = filename;
+    string::size_type slash = srcDir.find_last_of('/');
+    srcDir = (slash == string::npos) ? string(".") : srcDir.substr(0, slash);
+    auto parent = [](string p) {
+      while (!p.empty() && p.back() == '/') p.pop_back();
+      string::size_type s = p.find_last_of('/');
+      if (s == string::npos) return string(".");
+      if (s == 0) return string("/");
+      return p.substr(0, s);
+    };
+    string tagDir = parent(srcDir);
+    string payloadsRoot = parent(tagDir);
+    string::size_type rel = tsub.find('/');
+    vector<string> candidates;
+    if (rel != string::npos) {
+      candidates.push_back(pathJoin(tagDir, tsub.substr(rel + 1)));
     }
+    candidates.push_back(pathJoin(payloadsRoot, tsub));
+    candidates.push_back(pathJoin(dir, tsub));
+    candidates.push_back(pathJoin(dir, link));
+    candidates.push_back(pathJoin(srcDir, link));
     string targetJson;
-    if (TGT) {
+    for (const string& cand : candidates) {
+      ifstream TGT(cand);
+      if (!TGT) continue;
       std::stringstream tbuf;
       tbuf << TGT.rdbuf();
-      TGT.close();
       targetJson = tbuf.str();
+      if (!targetJson.empty()) break;
     }
     if (targetJson.empty() || !payloadLinkTarget(targetJson).empty()) {
       cout << "calAbs::readPayloadFromFile> symlink target missing or chained: "
