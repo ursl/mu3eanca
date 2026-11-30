@@ -77,10 +77,10 @@ int main(int argc, const char* argv[]) {
     cout << "unknown payload type or file not found" << endl;
     return 0;
   }
-  if (string::npos != c->getError().find("Error: file not found")) {
-    cout << "file not found" << endl;
+  if (c->getError().compare(0, 6, "Error:") == 0) {
+    cout << c->getError() << endl;
     delete c;
-    return 0;
+    return 1;
   }
 
   printPayloadCommon(c, hash, verbose);

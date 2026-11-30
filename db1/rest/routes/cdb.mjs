@@ -62,6 +62,39 @@ async function mergePayloadBlobFromGridFS(database, result) {
   return { ...result, BLOB: buf.toString("base64") };
 }
 
+// A symlink payload has "link" (a payload hash) and no BLOB. One hop: copy the
+// target's BLOB onto the response and keep the requested hash. Documents
+// without "link" are unchanged. A target that is itself a link is an error.
+async function resolvePayloadLink(database, result) {
+  const link = result && typeof result.link === "string" ? result.link.trim() : "";
+  if (!link) return mergePayloadBlobFromGridFS(database, result);
+
+  const target = await database.collection("payloads").findOne({ hash: link });
+  if (!target) {
+    const err = new Error("symlink target not found: " + link);
+    err.statusCode = 404;
+    throw err;
+  }
+  const targetLink = typeof target.link === "string" ? target.link.trim() : "";
+  if (targetLink) {
+    const err = new Error("symlink target is itself a link: " + link);
+    err.statusCode = 400;
+    throw err;
+  }
+  const merged = await mergePayloadBlobFromGridFS(database, target);
+  if (typeof merged.BLOB !== "string") {
+    const err = new Error("symlink target has no BLOB: " + link);
+    err.statusCode = 500;
+    throw err;
+  }
+  const out = { ...result, hash: result.hash, BLOB: merged.BLOB };
+  delete out.link;
+  delete out.blobStorage;
+  delete out.blobGridFsId;
+  delete out.blobSize;
+  return out;
+}
+
 const router = express.Router();
 
 // --------------------------------------------------------------
@@ -152,11 +185,13 @@ router.get("/findOne/payloads/:id", async (req, res) => {
     return res.status(404).send("Not found");
   }
   try {
-    result = await mergePayloadBlobFromGridFS(db, result);
+    result = await resolvePayloadLink(db, result);
     return res.status(200).send(result);
   } catch (err) {
-    console.error("findOne/payloads GridFS merge failed:", err);
-    return res.status(500).send("GridFS read failed: " + err.message);
+    console.error("findOne/payloads failed:", err);
+    const code = err.statusCode || 500;
+    const prefix = code === 500 ? "GridFS read failed: " : "";
+    return res.status(code).send(prefix + err.message);
   }
 });
 

@@ -14,6 +14,9 @@ public:
   std::string fComment, fSchema;
   std::string fDate;
   std::string fBLOB;
+  // Non-empty: this document stores no BLOB. fLink is the hash of the payload
+  // whose BLOB is returned for this hash. Readers follow one hop.
+  std::string fLink;
 };
 
 #endif

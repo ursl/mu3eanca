@@ -367,6 +367,28 @@ bool isPayloadHashBasename(const string& name) {
 
 
 // ----------------------------------------------------------------------
+string payloadLinkTarget(const string& jstring) {
+  // A real payload's base64 BLOB can contain the characters "link".
+  // The key, when present, is written before BLOB.
+  string head = jstring;
+  string::size_type blob = jstring.find("\"BLOB\"");
+  if (blob != string::npos) head = jstring.substr(0, blob);
+  const string key = "\"link\"";
+  string::size_type s0 = head.find(key);
+  if (s0 == string::npos) return "";
+  s0 = head.find(':', s0 + key.size());
+  if (s0 == string::npos) return "";
+  s0 = head.find('"', s0 + 1);
+  if (s0 == string::npos) return "";
+  string::size_type s1 = head.find('"', s0 + 1);
+  if (s1 == string::npos || s1 <= s0 + 1) return "";
+  string v = head.substr(s0 + 1, s1 - s0 - 1);
+  if (!isPayloadHashBasename(v)) return "";
+  return v;
+}
+
+
+// ----------------------------------------------------------------------
 string pathBaseName(const string& path) {
   if (path.empty()) return string();
   string::size_type p = path.rfind('/');

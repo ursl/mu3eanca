@@ -253,35 +253,50 @@ payload cdbJSON::getPayload(string hash) {
        << " not found)";
   payload pl;
   pl.fComment = sspl.str();
-  
-  // -- read payload: try tag/block subdir first, then flat fallback
-  ifstream INS;
-  string subpath = payloadSubPathFromHash(hash);
-  string filename = fURI + "/payloads/" + subpath;
-  INS.open(filename);
-  if (INS.fail() && subpath != hash) {
-    filename = fURI + "/payloads/" + hash;
-    INS.clear();
+
+  // try tag/block subdir first, then flat fallback. One symlink hop.
+  auto readJson = [&](const string& h) -> string {
+    ifstream INS;
+    string subpath = payloadSubPathFromHash(h);
+    string filename = fURI + "/payloads/" + subpath;
     INS.open(filename);
-  }
-  if (INS.fail()) {
-    cout << "Error failed to open ->" << filename << "<-" << endl;
-    return pl;
-  }
-  
-  std::stringstream buffer;
-  buffer << INS.rdbuf();
-  INS.close();
-  
-  if (fVerbose > 0) cout << "cdbJSON::getPayload() Read " << filename << endl;
-  
-  string jstring = buffer.str();
-  pl.fHash       = jsonGetString(jstring, "hash");
+    if (INS.fail() && subpath != h) {
+      filename = fURI + "/payloads/" + h;
+      INS.clear();
+      INS.open(filename);
+    }
+    if (INS.fail()) {
+      cout << "Error failed to open ->" << filename << "<-" << endl;
+      return "";
+    }
+    std::stringstream buffer;
+    buffer << INS.rdbuf();
+    INS.close();
+    if (fVerbose > 0) cout << "cdbJSON::getPayload() Read " << filename << endl;
+    return buffer.str();
+  };
+
+  string jstring = readJson(hash);
+  if (jstring.empty()) return pl;
+
+  pl.fHash       = hash;
   pl.fComment    = jsonGetString(jstring, "comment");
   pl.fSchema     = jsonGetString(jstring, "schema");
   pl.fDate       = jsonGetString(jstring, "date");
-  pl.fBLOB       = base64_decode(jsonGetString(jstring, "BLOB"));
-  
+  string link = payloadLinkTarget(jstring);
+  if (!link.empty() && link != hash) {
+    string targetJson = readJson(link);
+    if (targetJson.empty() || !payloadLinkTarget(targetJson).empty()) {
+      pl.fComment = "symlink target missing or chained: " + link;
+      pl.fBLOB.clear();
+      return pl;
+    }
+    pl.fBLOB = base64_decode(jsonGetString(targetJson, "BLOB"));
+    pl.fLink = link;
+  } else {
+    pl.fBLOB = base64_decode(jsonGetString(jstring, "BLOB"));
+  }
+
   return pl;
 }
 

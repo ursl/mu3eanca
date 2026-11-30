@@ -8,6 +8,7 @@
 #include <fstream>
 #include <sstream>
 #include <cstdlib>
+#include <vector>
 
 
 using namespace std;
@@ -114,10 +115,58 @@ void calAbs::readPayloadFromFile(string hash, string dir) {
   buffer << INS.rdbuf();
   INS.close();
   fPayloadString = buffer.str();
-  pl.fHash    = jsonGetString(fPayloadString, "hash");
+  pl.fHash    = hash;
   pl.fComment = jsonGetString(fPayloadString, "comment");
-  pl.fBLOB    = base64_decode(jsonGetString(fPayloadString, "BLOB"));
   pl.fSchema  = jsonGetString(fPayloadString, "schema");
+  string link = payloadLinkTarget(fPayloadString);
+  if (!link.empty() && link != hash) {
+    // `dir` is whatever the caller opened the source file from: the block
+    // directory (.../TAG/0024/), the tag directory, or the payloads root.
+    // The target lives in its own block under the same tag.
+    string tsub = payloadSubPathFromHash(link);
+    string srcDir = filename;
+    string::size_type slash = srcDir.find_last_of('/');
+    srcDir = (slash == string::npos) ? string(".") : srcDir.substr(0, slash);
+    auto parent = [](string p) {
+      while (!p.empty() && p.back() == '/') p.pop_back();
+      string::size_type s = p.find_last_of('/');
+      if (s == string::npos) return string(".");
+      if (s == 0) return string("/");
+      return p.substr(0, s);
+    };
+    string tagDir = parent(srcDir);
+    string payloadsRoot = parent(tagDir);
+    string::size_type rel = tsub.find('/');
+    vector<string> candidates;
+    if (rel != string::npos) {
+      candidates.push_back(pathJoin(tagDir, tsub.substr(rel + 1)));
+    }
+    candidates.push_back(pathJoin(payloadsRoot, tsub));
+    candidates.push_back(pathJoin(dir, tsub));
+    candidates.push_back(pathJoin(dir, link));
+    candidates.push_back(pathJoin(srcDir, link));
+    string targetJson;
+    for (const string& cand : candidates) {
+      ifstream TGT(cand);
+      if (!TGT) continue;
+      std::stringstream tbuf;
+      tbuf << TGT.rdbuf();
+      targetJson = tbuf.str();
+      if (!targetJson.empty()) break;
+    }
+    if (targetJson.empty() || !payloadLinkTarget(targetJson).empty()) {
+      cout << "calAbs::readPayloadFromFile> symlink target missing or chained: "
+           << link << endl;
+      fError = "Error: symlink target missing or chained";
+      pl.fComment = fError + " " + link;
+      pl.fBLOB.clear();
+    } else {
+      pl.fBLOB = base64_decode(jsonGetString(targetJson, "BLOB"));
+      pl.fLink = link;
+    }
+  } else {
+    pl.fBLOB = base64_decode(jsonGetString(fPayloadString, "BLOB"));
+  }
 
   fTagIOVPayloadMap.insert(make_pair(hash, pl));
   if (fVerbose > 0) cout << "calAbs::readPayloadFromFile() Inserted "
