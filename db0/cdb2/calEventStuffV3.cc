@@ -68,6 +68,42 @@ int calEventStuffV3::reserveInt(const string& name) {
 
 
 // ----------------------------------------------------------------------
+bool calEventStuffV3::setReserveInt(const string& name, int value) {
+  size_t n = min(fConstants.reserveData.int_names.size(), fConstants.reserveData.int_values.size());
+  for (size_t i = 0; i < n; ++i) {
+    if (fConstants.reserveData.int_names[i] == name) {
+      fConstants.reserveData.int_values[i] = value;
+      fConstants.reserveData.nInt = static_cast<int>(fConstants.reserveData.int_names.size());
+      return true;
+    }
+  }
+  fConstants.reserveData.int_names.push_back(name);
+  fConstants.reserveData.int_values.push_back(value);
+  fConstants.reserveData.nInt = static_cast<int>(fConstants.reserveData.int_names.size());
+  return false;
+}
+
+
+// ----------------------------------------------------------------------
+int calEventStuffV3::removeReserveInt(const string& name) {
+  int nRemoved = 0;
+  for (size_t i = 0; i < fConstants.reserveData.int_names.size(); ) {
+    if (fConstants.reserveData.int_names[i] != name) {
+      ++i;
+      continue;
+    }
+    fConstants.reserveData.int_names.erase(fConstants.reserveData.int_names.begin() + static_cast<std::ptrdiff_t>(i));
+    if (i < fConstants.reserveData.int_values.size()) {
+      fConstants.reserveData.int_values.erase(fConstants.reserveData.int_values.begin() + static_cast<std::ptrdiff_t>(i));
+    }
+    ++nRemoved;
+  }
+  fConstants.reserveData.nInt = static_cast<int>(fConstants.reserveData.int_names.size());
+  return nRemoved;
+}
+
+
+// ----------------------------------------------------------------------
 uint64_t calEventStuffV3::reserveUint64(const string& name) {
   size_t n = min(fConstants.reserveData.uint64_names.size(), fConstants.reserveData.uint64_values.size());
   for (size_t i = 0; i < n; ++i) {
@@ -84,6 +120,23 @@ double calEventStuffV3::reserveDouble(const string& name) {
     if (fConstants.reserveData.double_names[i] == name) return fConstants.reserveData.double_values[i];
   }
   return 0.0;
+}
+
+
+// ----------------------------------------------------------------------
+bool calEventStuffV3::setReserveDouble(const string& name, double value) {
+  size_t n = min(fConstants.reserveData.double_names.size(), fConstants.reserveData.double_values.size());
+  for (size_t i = 0; i < n; ++i) {
+    if (fConstants.reserveData.double_names[i] == name) {
+      fConstants.reserveData.double_values[i] = value;
+      fConstants.reserveData.nDouble = static_cast<int>(fConstants.reserveData.double_names.size());
+      return true;
+    }
+  }
+  fConstants.reserveData.double_names.push_back(name);
+  fConstants.reserveData.double_values.push_back(value);
+  fConstants.reserveData.nDouble = static_cast<int>(fConstants.reserveData.double_names.size());
+  return false;
 }
 
 
