@@ -77,6 +77,11 @@ public:
 
   int nInt() {return fConstants.reserveData.nInt;}
   int reserveInt(const std::string& name);
+  // Insert name/value, or replace the value when name is already present.
+  // Returns true when an existing entry was overwritten.
+  bool setReserveInt(const std::string& name, int value);
+  // Drop every reserveInt with this name, for any stored value. Returns how many were removed.
+  int removeReserveInt(const std::string& name);
   const std::vector<std::string>& reserveIntNames() {return fConstants.reserveData.int_names;}
   const std::vector<int>& reserveIntValues() {return fConstants.reserveData.int_values;}
 
@@ -87,6 +92,9 @@ public:
 
   int nDouble() {return fConstants.reserveData.nDouble;}
   double reserveDouble(const std::string& name);
+  // Insert name/value, or replace the value when name is already present.
+  // Returns true when an existing entry was overwritten.
+  bool setReserveDouble(const std::string& name, double value);
   const std::vector<std::string>& reserveDoubleNames() {return fConstants.reserveData.double_names;}
   const std::vector<double>& reserveDoubleValues() {return fConstants.reserveData.double_values;}
 
