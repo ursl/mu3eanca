@@ -13,7 +13,7 @@
 #include "cdbRest.hh"
 #include "cdbUtil.hh"
 
-#include "../../common/json.h"
+#include <nlohmann/json.hpp>
 
 using json = nlohmann::ordered_json;
 using namespace std;
