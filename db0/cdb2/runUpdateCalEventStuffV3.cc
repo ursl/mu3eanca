@@ -27,7 +27,7 @@ using namespace std;
 //   -m 1   Set reserveDouble SciFi_time_shifted.
 //          Value is 8.0 when the run is listed in -F, otherwise 0.0.
 //          An existing name is overwritten; a missing name is appended.
-//          Each changed payload is deleted and inserted again.
+//          Each changed payload is read, deleted, and inserted again.
 //
 // Example:
 //   ./bin/runUpdateCalEventStuffV3 -m 1 -u http://mu3edb0/cdb \
