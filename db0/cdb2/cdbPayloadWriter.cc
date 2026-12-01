@@ -19,9 +19,11 @@
 #include <TObjString.h>
 #include <TTree.h>
 #include <map>
+#include <set>
 #include <nlohmann/json.hpp>
 
 #include "calDetSetupV1.hh"
+#include "calCablingMap.hh"
 #include "calEventStuffV1.hh"
 #include "calEventStuffV2.hh"
 #include "calEventStuffV3.hh"
@@ -1089,6 +1091,9 @@ void cdbPayloadWriter::run(int argc, const char* argv[]) {
   }
   if (string::npos != cal.find("detsetupv1")) {
     writeDetSetupV1Payloads(payloaddir, gt, filename, annotation, iov);
+  }
+  if (string::npos != cal.find("cablingmap")) {
+    writeCablingMapPayloads(payloaddir, gt, filename, annotation, iov, mode);
   }
   if (string::npos != cal.find("fibrequality")) {
     writeFibreQualityPayloads(payloaddir, gt, filename, annotation, iov);
@@ -2319,11 +2324,122 @@ void cdbPayloadWriter::writeDetSetupV1IdealInput(string filename, string annotat
 
 
 // ----------------------------------------------------------------------
-void cdbPayloadWriter::writeCablingMapPayloads(std::string payloaddir, std::string gt, std::string filename, std::string annotation, int iov) {
-  cout << "   ->cdbPayloadWriter::writeCablingMapPayloads> writing cabling map payload" << endl;
+void cdbPayloadWriter::writeCablingMapPayloads(std::string payloaddir, std::string gt, std::string filename, std::string annotation, int iov, std::string mode) {
+  cout << "   ->cdbPayloadWriter::writeCablingMapPayloads> writing cabling map payload"
+       << " mode: " << mode << endl;
+
+  string jsonFile = filename;
+  string tmpFilename("");
+  if (mode != "all") {
+    ifstream INS(filename);
+    if (!INS.is_open()) {
+      cout << "   ->cdbPayloadWriter::writeCablingMapPayloads> Error, file " << filename << " not found" << endl;
+      return;
+    }
+    nlohmann::ordered_json doc;
+    try {
+      doc = nlohmann::ordered_json::parse(INS);
+    } catch (const nlohmann::json::exception& e) {
+      cout << "   ->cdbPayloadWriter::writeCablingMapPayloads> Error parsing " << filename << ": " << e.what() << endl;
+      return;
+    }
+    INS.close();
+
+    auto filterSection = [&](const char* key, const vector<unsigned int>& keep, size_t fullSize) {
+      if (keep.empty() || keep.size() >= fullSize) return;
+      if (!doc.contains(key) || !doc[key].is_array()) return;
+      set<unsigned int> allowed(keep.begin(), keep.end());
+      nlohmann::ordered_json reduced = nlohmann::ordered_json::array();
+      for (const auto& el : doc[key]) {
+        if (!el.is_object()) continue;
+        unsigned int id = el.value("globalchipid", el.value("ascicid", 0u));
+        if (allowed.count(id)) reduced.push_back(el);
+      }
+      cout << "   ->cdbPayloadWriter::writeCablingMapPayloads> filtering " << key
+           << " from " << doc[key].size() << " to " << reduced.size() << endl;
+      doc[key] = std::move(reduced);
+    };
+
+    vector<unsigned int> vPixel;
+    fillChipIDs(vPixel, mode);
+    filterSection("pixel", vPixel, fChipIDs.size());
+    vector<unsigned int> vFibre;
+    fillFibreIDs(vFibre, mode);
+    filterSection("fibre", vFibre, fFibreIDs.size());
+    vector<unsigned int> vTile;
+    fillTileIDs(vTile, mode);
+    filterSection("tile", vTile, fTileIDs.size());
+
+    tmpFilename = filename;
+    size_t lastSlash = tmpFilename.find_last_of("/");
+    if (lastSlash != string::npos) tmpFilename = tmpFilename.substr(lastSlash + 1);
+    size_t dot = tmpFilename.find_last_of(".");
+    if (dot != string::npos) tmpFilename.insert(dot, "_tmp");
+    else tmpFilename += "_tmp.json";
+    ofstream ofs(tmpFilename);
+    ofs << doc.dump(2) << endl;
+    ofs.close();
+    cout << "   ->cdbPayloadWriter::writeCablingMapPayloads> temporary file " << tmpFilename << endl;
+    jsonFile = tmpFilename;
+  }
+
+  calCablingMap *ccm = new calCablingMap();
+  ccm->readJson(jsonFile);
+  string sblob = ccm->makeBLOB();
+  payload pl;
+  pl.fHash = "tag_cablingmap_" + gt + "_iov_" + to_string(iov);
+  pl.fComment = annotation;
+  pl.fSchema = ccm->getSchema();
+  pl.fBLOB = sblob;
+  cout << "######################################################################" << endl;
+  cout << "### createPayload, writing to " << payloaddir << endl;
+  cout <<  pl.printString(false) << endl;
+  ccm->printBLOB(sblob, 1);
+  cout << "######################################################################" << endl;
+  ccm->writePayloadToFile(pl.fHash, payloaddir, pl);
+  if (!tmpFilename.empty()) {
+    cout << "   ->cdbPayloadWriter::writeCablingMapPayloads> removing temporary file " << tmpFilename << endl;
+    remove(tmpFilename.c_str());
+  }
 }
+
 
 // ----------------------------------------------------------------------
 void cdbPayloadWriter::writeCablingMapIdealInput(std::string filename, std::string annotation) {
   cout << "   ->cdbPayloadWriter::writeCablingMapIdealInput> writing cabling map ideal input" << endl;
+
+  vector<unsigned int> vChipIDs;
+  fillChipIDs(vChipIDs, "all");
+  cout << "   ->cdbPayloadWriter::writeCablingMapIdealInput> filling " << vChipIDs.size() << " chip IDs" << endl;
+
+  vector<unsigned int> vFibreIDs;
+  fillFibreIDs(vFibreIDs, "all");
+  cout << "   ->cdbPayloadWriter::writeCablingMapIdealInput> filling " << vFibreIDs.size() << " fibre IDs" << endl;
+
+  vector<unsigned int> vTileIDs;
+  fillTileIDs(vTileIDs, "all");
+  cout << "   ->cdbPayloadWriter::writeCablingMapIdealInput> filling " << vTileIDs.size() << " tile IDs" << endl;
+
+  auto section = [](const vector<unsigned int>& ids, int type) {
+    nlohmann::ordered_json arr = nlohmann::ordered_json::array();
+    for (unsigned int id : ids) {
+      nlohmann::ordered_json entry;
+      entry["type"] = type;
+      entry["ascicid"] = id;
+      entry["globalchipid"] = id;
+      entry["links"] = nlohmann::ordered_json::array();
+      arr.push_back(std::move(entry));
+    }
+    return arr;
+  };
+
+  nlohmann::ordered_json root;
+  if (!annotation.empty()) root["comment"] = annotation;
+  root["pixel"] = section(vChipIDs, 0);
+  root["fibre"] = section(vFibreIDs, 1);
+  root["tile"] = section(vTileIDs, 2);
+
+  ofstream ofs(filename);
+  ofs << root.dump(2) << endl;
+  ofs.close();
 }

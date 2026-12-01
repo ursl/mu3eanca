@@ -5,6 +5,7 @@
 
 #include <string>
 #include <map>
+#include <vector>
 
 // ----------------------------------------------------------------------
 // pixel cabling map class
@@ -52,7 +53,7 @@ public:
   bool         getNextTileID(unsigned int &ID);
   bool         getNextID(TYPE type, unsigned int &ID);
 
-  std::string  readJson(std::string filename);
+  void         readJson(std::string filename);
 
   std::string getSchema() override {return fSchema;}
   size_t      getPayloadSize() const override {return fMapConstants.size();}

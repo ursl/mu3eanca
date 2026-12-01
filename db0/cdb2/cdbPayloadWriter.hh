@@ -42,7 +42,7 @@ public:
   void writeEventStuffV3IdealInput(std::string filename, std::string mode);
 
   // -- DETECTOR and EVENTSTUFF payloads
-  void writeCablingMapPayloads(std::string payloaddir, std::string gt, std::string filename, std::string annotation, int iov);
+  void writeCablingMapPayloads(std::string payloaddir, std::string gt, std::string filename, std::string annotation, int iov, std::string mode = "all");
   void writeCablingMapIdealInput(std::string filename, std::string annotation);
 
   // -- QUALITY/MASK payloads

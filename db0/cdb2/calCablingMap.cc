@@ -2,8 +2,11 @@
 
 #include "cdbUtil.hh"
 
+#include <fstream>
 #include <iostream>
 #include <sstream>
+
+#include <nlohmann/json.hpp>
 
 using namespace std;
 
@@ -133,27 +136,42 @@ string calCablingMap::printBLOBString(string sblob, int verbosity) {
     ss << "XXXXX ERRROR in calPixelCablingMap::printBLOB> header is wrong. Something is really messed up!" << endl;
   }
 
-  string summary("calPixelCablingMap ");
-  int nsensors(0);
-  while (ibuffer != buffer.end()) {
-    ++nsensors;
-    // -- offline chipID
-    unsigned int sensor = blob2UnsignedInt(getData(ibuffer));
-    // -- offsetA
-    unsigned int offsetA = blob2UnsignedInt(getData(ibuffer));
-    // -- offsetB
-    unsigned int offsetB = blob2UnsignedInt(getData(ibuffer));
-    // -- offsetC
-    unsigned int offsetC = blob2UnsignedInt(getData(ibuffer));
-    // -- offsetM
-    unsigned int offsetM = blob2UnsignedInt(getData(ibuffer));
-    if (verbosity > 0) ss << "   sensor offsetA/offsetB/offsetC/offsetM = "
-                          << sensor << "/" <<  offsetA << "/" << offsetB << "/" << offsetC << "/" << offsetM
-                          << endl;
+  auto remaining = [&]() {
+    return static_cast<size_t>(distance(ibuffer, buffer.end()));
+  };
+  int nentries(0);
+  while (remaining() >= 32) {
+    int type = blob2Int(getData(ibuffer));
+    unsigned int ascicid = blob2UnsignedInt(getData(ibuffer));
+    unsigned int globalchipid = blob2UnsignedInt(getData(ibuffer));
+    int nlink = blob2Int(getData(ibuffer));
+    if (nlink < 0 || remaining() < static_cast<size_t>(nlink) * 16) {
+      ss << "XXXXX ERROR truncated links for globalchipid " << globalchipid << endl;
+      break;
+    }
+    ++nentries;
+    if (verbosity > 0) {
+      ss << "   type " << type
+         << " ascicid " << ascicid
+         << " globalchipid " << globalchipid
+         << " nlink " << nlink;
+      for (int i = 0; i < nlink; ++i) {
+        int det = blob2Int(getData(ibuffer));
+        int off = blob2Int(getData(ibuffer));
+        ss << " [" << det << "," << off << "]";
+      }
+      ss << endl;
+    } else {
+      for (int i = 0; i < nlink; ++i) {
+        getData(ibuffer);
+        getData(ibuffer);
+      }
+    }
   }
-  if (0 == verbosity) {
-    ss << summary << " with " << nsensors << " sensors" << endl;
+  if (remaining() != 0) {
+    ss << "XXXXX ERROR " << remaining() << " trailing bytes" << endl;
   }
+  ss << "calCablingMap with " << nentries << " entries" << endl;
   return ss.str();
 }
 
@@ -164,15 +182,17 @@ string calCablingMap::makeBLOB() {
   unsigned int header(0xdeadface);
   s << dumpArray(uint2Blob(header));
 
-  for (auto it: fMapConstants[PIXEL]) {
-    constants a = it.second;
-    s << dumpArray(uint2Blob(a.type));
-    s << dumpArray(uint2Blob(a.ascicid));
-    s << dumpArray(uint2Blob(a.globalchipid));
-    s << dumpArray(int2Blob(a.links.size()));
-    for (auto link: a.links) {
-      s << dumpArray(int2Blob(link.first));
-      s << dumpArray(int2Blob(link.second));
+  for (auto& section : fMapConstants) {
+    for (auto& it : section.second) {
+      constants a = it.second;
+      s << dumpArray(uint2Blob(a.type));
+      s << dumpArray(uint2Blob(a.ascicid));
+      s << dumpArray(uint2Blob(a.globalchipid));
+      s << dumpArray(int2Blob(static_cast<int>(a.links.size())));
+      for (auto link : a.links) {
+        s << dumpArray(int2Blob(link.first));
+        s << dumpArray(int2Blob(link.second));
+      }
     }
   }
   return s.str();
@@ -186,38 +206,47 @@ string calCablingMap::makeBLOB(const std::map<unsigned int, std::vector<double>>
 
 
 // ----------------------------------------------------------------------
-string calCablingMap::readJson(string filename) {
-  string spl("");
+void calCablingMap::readJson(string filename) {
   ifstream INS(filename);
   if (!INS.is_open()) {
-    return "calCablingMap::readJson> Error, file " + filename + " not found";
+    cout << "calCablingMap::readJson> Error, file " << filename << " not found" << endl;
+    return;
   }
 
-  string sline;
-  while (getline(INS, sline)) {
-    spl += sline;
+  nlohmann::json doc;
+  try {
+    doc = nlohmann::json::parse(INS);
+  } catch (const nlohmann::json::exception& e) {
+    cout << "calCablingMap::readJson> Error parsing " << filename << ": " << e.what() << endl;
+    return;
   }
   INS.close();
 
-  // FIXME migrate to NON-BSONCXX code
-  // -- iterate over the elements in a bson document
-  // bsoncxx::document::value doc = bsoncxx::from_json(spl.c_str());
-  // for (element ele : doc.view()) {
-  //   std::string_view index{ele.key().to_string()};
-  //   unsigned int online, sensor;
-  //   // cout << "index = " << index
-  //   //      << " online = " << ele["online"].get_string().value.to_string() //.value
-  //   //      << " sensor = " << ele["sensor"].get_string().value.to_string() //.value
-  //   //      << endl;
-  //   online = ::stoi(ele["online"].get_string().value.to_string());
-  //   sensor = ::stoi(ele["sensor"].get_string().value.to_string());
-  //   fMapConstants.insert(make_pair(sensor, online));
-  // }
-  // -- set iterator over all constants to the start of the map
+  fMapConstants.clear();
+  auto loadSection = [&](const char* key, int sectionType) {
+    if (!doc.contains(key) || !doc[key].is_array()) return;
+    for (const auto& el : doc[key]) {
+      if (!el.is_object()) continue;
+      constants a;
+      a.type = el.value("type", sectionType);
+      a.ascicid = el.value("ascicid", 0u);
+      a.globalchipid = el.value("globalchipid", a.ascicid);
+      if (el.contains("links") && el["links"].is_array()) {
+        for (const auto& link : el["links"]) {
+          if (!link.is_object() || !link.contains("det") || !link.contains("off")) continue;
+          a.links[link["det"].get<int>()] = link["off"].get<int>();
+        }
+      }
+      fMapConstants[a.type].insert(make_pair(a.globalchipid, a));
+    }
+  };
+  loadSection("pixel", PIXEL);
+  loadSection("fibre", FIBRE);
+  loadSection("tile", TILE);
+  loadSection("generic", GENERIC);
+
   fMapConstantsPixelIt = fMapConstants[PIXEL].begin();
   fMapConstantsFibreIt = fMapConstants[FIBRE].begin();
   fMapConstantsTileIt = fMapConstants[TILE].begin();
   fMapConstantsGenericIt = fMapConstants[GENERIC].begin();
-
-  return spl;
 }
