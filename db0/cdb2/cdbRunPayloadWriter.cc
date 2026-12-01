@@ -29,6 +29,9 @@ using namespace std;
 // ./bin/cdbRunPayloadWriter -c eventstuffv2 -d ~/data/mu3e/run2025/rawv2 -a "includes skipped header bug for pixels, but nothing on fibres of tiles" -t datav6.9=2025V0 
 // 
 // ./bin/cdbRunPayloadWriter -m pixelmask-ideal -a "ideal tag, for completeness only" -t mcidealv6.9 -r 1
+// 
+// ./bin/cdbRunPayloadWriter -m cablingmap-ideal -f cablingmap-ideal-test.json
+// ./bin/cdbRunPayloadWriter -m cablingmap -d payloads -a "ideal cabling map for 2026 with all subsystems" -t datav8.0=2026V0 -m 2026
 // ----------------------------------------------------------------------
 
 
@@ -254,6 +257,17 @@ int main(int argc, const char* argv[]) {
       return 0;
     }
     writer.writeDetSetupV1IdealInput(filename, annotation);
+    return 0;
+  }
+
+  // -- IDEAL cablingmap
+  if (mode == "cablingmap-ideal") {
+    if (filename == "unset") {
+      cout << "Error: filename is unset" << endl;
+      cout << "Usage: cdbRunPayloadWriter -m cablingmap-ideal -f filename [-t filterMode]" << endl;
+      return 0;
+    }
+    writer.writeCablingMapIdealInput(filename, annotation);
     return 0;
   }
 

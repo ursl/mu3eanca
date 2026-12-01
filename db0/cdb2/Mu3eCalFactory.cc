@@ -2,6 +2,7 @@
 
 #include "calDetConfV1.hh"
 #include "calDetSetupV1.hh"
+#include "calCablingMap.hh"
 #include "calEventStuffV1.hh"
 #include "calEventStuffV2.hh"
 #include "calEventStuffV3.hh"
@@ -136,6 +137,8 @@ calAbs* Mu3eCalFactory::createClassFromFile(string hash, string dir) {
     return 0;
   } else if (hash.find("detsetupv1_") != string::npos)  {
     a = new calDetSetupV1();
+  } else if (hash.find("cablingmap_") != string::npos)  {
+    a = new calCablingMap();
   } else if (hash.find("eventstuffv1_") != string::npos)  {
     a = new calEventStuffV1();
   } else if (hash.find("eventstuffv2_") != string::npos)  {
