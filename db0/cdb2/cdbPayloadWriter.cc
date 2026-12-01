@@ -2316,3 +2316,14 @@ void cdbPayloadWriter::writeDetSetupV1IdealInput(string filename, string annotat
   ofs << det.dump(2) << endl;
   ofs.close();
 }
+
+
+// ----------------------------------------------------------------------
+void cdbPayloadWriter::writeCablingMapPayloads(std::string payloaddir, std::string gt, std::string filename, std::string annotation, int iov) {
+  cout << "   ->cdbPayloadWriter::writeCablingMapPayloads> writing cabling map payload" << endl;
+}
+
+// ----------------------------------------------------------------------
+void cdbPayloadWriter::writeCablingMapIdealInput(std::string filename, std::string annotation) {
+  cout << "   ->cdbPayloadWriter::writeCablingMapIdealInput> writing cabling map ideal input" << endl;
+}

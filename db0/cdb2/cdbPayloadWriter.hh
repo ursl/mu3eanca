@@ -41,6 +41,10 @@ public:
   void writeEventStuffV3Payloads(std::string payloaddir, std::string gt, std::string filename, std::string annotation, int iov);
   void writeEventStuffV3IdealInput(std::string filename, std::string mode);
 
+  // -- DETECTOR and EVENTSTUFF payloads
+  void writeCablingMapPayloads(std::string payloaddir, std::string gt, std::string filename, std::string annotation, int iov);
+  void writeCablingMapIdealInput(std::string filename, std::string annotation);
+
   // -- QUALITY/MASK payloads
   void writeFibreQualityPayloads(std::string payloaddir, std::string gt, std::string filename, std::string annotation, int iov);
   void writeFibreQualityIdealInput(std::string filename, std::string mode = "all");

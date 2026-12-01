@@ -78,7 +78,7 @@ LFILES = cdbAbs.o  cdbJSON.o cdbRest.o calAbs.o cdbMongo.o \
          calTileQuality.o calFibreQuality.o \
          calPixelTimeCalibration.o calPixelEfficiency.o\
          calTileTimeCalibration.o \
-         calPixelCablingMap.o \
+         calCablingMap.o calPixelCablingMap.o \
          calDetSetupV1.o \
          calEventStuffV1.o calEventStuffV2.o calEventStuffV3.o \
          Mu3eConditions.o Mu3eCalFactory.o cdbPayloadWriter.o \
