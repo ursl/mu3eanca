@@ -11,7 +11,73 @@
 using namespace std;
 
 // ----------------------------------------------------------------------
+calCablingMap::calCablingMap() {
+  resetAsicTables();
+}
+
 calCablingMap::calCablingMap(cdbAbs *db) : calAbs(db) {
+  resetAsicTables();
+}
+
+
+// ----------------------------------------------------------------------
+void calCablingMap::resetAsicTables() {
+  for (int type = PIXEL; type <= GENERIC; ++type) fAsicToGlobal[type].fill(-1);
+}
+
+void calCablingMap::buildInverse() {
+  resetAsicTables();
+  for (const auto& section : fMapConstants) {
+    if (section.first < PIXEL || section.first > GENERIC) continue;
+    auto& table = fAsicToGlobal[section.first];
+    for (const auto& entry : section.second) {
+      unsigned int asicid = entry.second.asicid;
+      if (asicid >= kAsicSlots) continue;
+      int& slot = table[asicid];
+      if (slot < 0) slot = static_cast<int>(entry.second.globalchipid);
+    }
+  }
+}
+
+// ----------------------------------------------------------------------
+int calCablingMap::globalFromAsic(int type, unsigned int asicid) const {
+  if (asicid >= kAsicSlots) return -1;
+  return fAsicToGlobal[type][asicid];
+}
+
+// ----------------------------------------------------------------------
+unsigned int calCablingMap::asicFromGlobal(int type, unsigned int globalchipid) const {
+  auto section = fMapConstants.find(type);
+  if (section == fMapConstants.end()) return globalchipid;
+  auto it = section->second.find(globalchipid);
+  return it == section->second.end() ? globalchipid : it->second.asicid;
+}
+
+
+// ----------------------------------------------------------------------
+int calCablingMap::getPixelGlobalChipID(unsigned int asicid) const {
+  return globalFromAsic(PIXEL, asicid);
+}
+unsigned int calCablingMap::getPixelASICID(unsigned int globalchipid) const {
+  return asicFromGlobal(PIXEL, globalchipid);
+}
+int calCablingMap::getFibreGlobalChipID(unsigned int asicid) const {
+  return globalFromAsic(FIBRE, asicid);
+}
+unsigned int calCablingMap::getFibreASICID(unsigned int globalchipid) const {
+  return asicFromGlobal(FIBRE, globalchipid);
+}
+int calCablingMap::getTileGlobalChipID(unsigned int asicid) const {
+  return globalFromAsic(TILE, asicid);
+}
+unsigned int calCablingMap::getTileASICID(unsigned int globalchipid) const {
+  return asicFromGlobal(TILE, globalchipid);
+}
+int calCablingMap::getGenericGlobalChipID(unsigned int asicid) const {
+  return globalFromAsic(GENERIC, asicid);
+}
+unsigned int calCablingMap::getGenericASICID(unsigned int globalchipid) const {
+  return asicFromGlobal(GENERIC, globalchipid);
 }
 
 
@@ -64,6 +130,7 @@ bool calCablingMap::getNextID(TYPE type, unsigned int &ID) {
 
 // ----------------------------------------------------------------------
 calCablingMap::calCablingMap(cdbAbs *db, string tag) : calAbs(db, tag) {
+  resetAsicTables();
   cout << "calPixelCablingMap created and registered with tag ->" << fTag << "<-"
        << endl;
 }
@@ -92,7 +159,7 @@ void calCablingMap::calculate(string hash) {
 
   while (ibuffer != buffer.end()) {
     int type = blob2Int(getData(ibuffer));
-    unsigned int ascicid = blob2UnsignedInt(getData(ibuffer));
+    unsigned int asicid = blob2UnsignedInt(getData(ibuffer));
     unsigned int globalchipid = blob2UnsignedInt(getData(ibuffer));
     std::map<int, int> links;
     int nlink = blob2Int(getData(ibuffer));
@@ -103,7 +170,7 @@ void calCablingMap::calculate(string hash) {
     }
     constants a;
     a.type = type;
-    a.ascicid = ascicid;
+    a.asicid = asicid;
     a.globalchipid = globalchipid;
     a.links = links;
     fMapConstants[type].insert(make_pair(globalchipid, a));
@@ -114,6 +181,7 @@ void calCablingMap::calculate(string hash) {
   fMapConstantsFibreIt = fMapConstants[FIBRE].begin();
   fMapConstantsTileIt = fMapConstants[TILE].begin();
   fMapConstantsGenericIt = fMapConstants[GENERIC].begin();
+  buildInverse();
 }
 
 
@@ -142,7 +210,7 @@ string calCablingMap::printBLOBString(string sblob, int verbosity) {
   int nentries(0);
   while (remaining() >= 32) {
     int type = blob2Int(getData(ibuffer));
-    unsigned int ascicid = blob2UnsignedInt(getData(ibuffer));
+    unsigned int asicid = blob2UnsignedInt(getData(ibuffer));
     unsigned int globalchipid = blob2UnsignedInt(getData(ibuffer));
     int nlink = blob2Int(getData(ibuffer));
     if (nlink < 0 || remaining() < static_cast<size_t>(nlink) * 16) {
@@ -152,7 +220,7 @@ string calCablingMap::printBLOBString(string sblob, int verbosity) {
     ++nentries;
     if (verbosity > 0) {
       ss << "   type " << type
-         << " ascicid " << ascicid
+         << " asicid " << asicid
          << " globalchipid " << globalchipid
          << " nlink " << nlink;
       for (int i = 0; i < nlink; ++i) {
@@ -186,7 +254,7 @@ string calCablingMap::makeBLOB() {
     for (auto& it : section.second) {
       constants a = it.second;
       s << dumpArray(uint2Blob(a.type));
-      s << dumpArray(uint2Blob(a.ascicid));
+      s << dumpArray(uint2Blob(a.asicid));
       s << dumpArray(uint2Blob(a.globalchipid));
       s << dumpArray(int2Blob(static_cast<int>(a.links.size())));
       for (auto link : a.links) {
@@ -229,8 +297,8 @@ void calCablingMap::readJson(string filename) {
       if (!el.is_object()) continue;
       constants a;
       a.type = el.value("type", sectionType);
-      a.ascicid = el.value("ascicid", 0u);
-      a.globalchipid = el.value("globalchipid", a.ascicid);
+      a.asicid = el.value("asicid", 0u);
+      a.globalchipid = el.value("globalchipid", a.asicid);
       if (el.contains("links") && el["links"].is_array()) {
         for (const auto& link : el["links"]) {
           if (!link.is_object() || !link.contains("det") || !link.contains("off")) continue;
@@ -249,4 +317,5 @@ void calCablingMap::readJson(string filename) {
   fMapConstantsFibreIt = fMapConstants[FIBRE].begin();
   fMapConstantsTileIt = fMapConstants[TILE].begin();
   fMapConstantsGenericIt = fMapConstants[GENERIC].begin();
+  buildInverse();
 }
