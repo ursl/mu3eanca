@@ -2352,7 +2352,7 @@ void cdbPayloadWriter::writeCablingMapPayloads(std::string payloaddir, std::stri
       nlohmann::ordered_json reduced = nlohmann::ordered_json::array();
       for (const auto& el : doc[key]) {
         if (!el.is_object()) continue;
-        unsigned int id = el.value("globalchipid", el.value("ascicid", 0u));
+        unsigned int id = el.value("globalchipid", el.value("asicid", 0u));
         if (allowed.count(id)) reduced.push_back(el);
       }
       cout << "   ->cdbPayloadWriter::writeCablingMapPayloads> filtering " << key
@@ -2425,7 +2425,7 @@ void cdbPayloadWriter::writeCablingMapIdealInput(std::string filename, std::stri
     for (unsigned int id : ids) {
       nlohmann::ordered_json entry;
       entry["type"] = type;
-      entry["ascicid"] = id;
+      entry["asicid"] = id;
       entry["globalchipid"] = id;
       entry["links"] = nlohmann::ordered_json::array();
       arr.push_back(std::move(entry));
