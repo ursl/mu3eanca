@@ -15,16 +15,17 @@ calCablingMap::calCablingMap() {
   resetAsicTables();
 }
 
+// ----------------------------------------------------------------------
 calCablingMap::calCablingMap(cdbAbs *db) : calAbs(db) {
   resetAsicTables();
 }
-
 
 // ----------------------------------------------------------------------
 void calCablingMap::resetAsicTables() {
   for (int type = PIXEL; type <= GENERIC; ++type) fAsicToGlobal[type].fill(-1);
 }
 
+// ----------------------------------------------------------------------
 void calCablingMap::buildInverse() {
   resetAsicTables();
   for (const auto& section : fMapConstants) {
@@ -82,53 +83,6 @@ unsigned int calCablingMap::getGenericASICID(unsigned int globalchipid) const {
 
 
 // ----------------------------------------------------------------------
-bool calCablingMap::getNextID(TYPE type, unsigned int &ID) {
-  if (fMapConstants.size() < 1) {
-    cout << "calCablingMap::getNextID> ERROR: no constants loaded. Did you set a runnumber in Mu3eConditions?"
-         << endl;
-    ID = 999999;
-    return false;
-  }
-
-  switch (type) {
-    case PIXEL:
-      if (fMapConstantsPixelIt == fMapConstants[PIXEL].end()) {
-        fMapConstantsPixelIt = fMapConstants[PIXEL].begin();
-        ID = 999999;
-        return false;
-      }
-      ID = fMapConstantsPixelIt->first;
-      break;
-    case FIBRE:
-      if (fMapConstantsFibreIt == fMapConstants[FIBRE].end()) {
-        fMapConstantsFibreIt = fMapConstants[FIBRE].begin();
-        ID = 999999;
-        return false;
-      }
-      ID = fMapConstantsFibreIt->first;
-      break;
-    case TILE:
-      if (fMapConstantsTileIt == fMapConstants[TILE].end()) {
-        fMapConstantsTileIt = fMapConstants[TILE].begin();
-        ID = 999999;
-        return false;
-      }
-      ID = fMapConstantsTileIt->first;
-      break;
-    case GENERIC:
-      if (fMapConstantsGenericIt == fMapConstants[GENERIC].end()) {
-        fMapConstantsGenericIt = fMapConstants[GENERIC].begin();
-        ID = 999999;
-        return false;
-      }
-      ID = fMapConstantsGenericIt->first;
-      break;
-  }
-  return true;
-}
-
-
-// ----------------------------------------------------------------------
 calCablingMap::calCablingMap(cdbAbs *db, string tag) : calAbs(db, tag) {
   resetAsicTables();
   cout << "calPixelCablingMap created and registered with tag ->" << fTag << "<-"
@@ -176,11 +130,6 @@ void calCablingMap::calculate(string hash) {
     fMapConstants[type].insert(make_pair(globalchipid, a));
   }
 
-  // -- set iterator over all constants to the start of the map
-  fMapConstantsPixelIt = fMapConstants[PIXEL].begin();
-  fMapConstantsFibreIt = fMapConstants[FIBRE].begin();
-  fMapConstantsTileIt = fMapConstants[TILE].begin();
-  fMapConstantsGenericIt = fMapConstants[GENERIC].begin();
   buildInverse();
 }
 
@@ -207,7 +156,7 @@ string calCablingMap::printBLOBString(string sblob, int verbosity) {
   auto remaining = [&]() {
     return static_cast<size_t>(distance(ibuffer, buffer.end()));
   };
-  int nentries(0);
+  int nentries(0), ntype0(0), ntype1(0), ntype2(0), ntype3(0);
   while (remaining() >= 32) {
     int type = blob2Int(getData(ibuffer));
     unsigned int asicid = blob2UnsignedInt(getData(ibuffer));
@@ -218,6 +167,10 @@ string calCablingMap::printBLOBString(string sblob, int verbosity) {
       break;
     }
     ++nentries;
+    if (type == 0) ++ntype0;
+    if (type == 1) ++ntype1;
+    if (type == 2) ++ntype2;
+    if (type == 3) ++ntype3;
     if (verbosity > 0) {
       ss << "   type " << type
          << " asicid " << asicid
@@ -240,6 +193,7 @@ string calCablingMap::printBLOBString(string sblob, int verbosity) {
     ss << "XXXXX ERROR " << remaining() << " trailing bytes" << endl;
   }
   ss << "calCablingMap with " << nentries << " entries" << endl;
+  ss << "   nPixel " << ntype0 << "  nFibre " << ntype1 << " nTile " << ntype2 << " nGeneric " << ntype3 << endl;
   return ss.str();
 }
 
@@ -313,9 +267,5 @@ void calCablingMap::readJson(string filename) {
   loadSection("tile", TILE);
   loadSection("generic", GENERIC);
 
-  fMapConstantsPixelIt = fMapConstants[PIXEL].begin();
-  fMapConstantsFibreIt = fMapConstants[FIBRE].begin();
-  fMapConstantsTileIt = fMapConstants[TILE].begin();
-  fMapConstantsGenericIt = fMapConstants[GENERIC].begin();
   buildInverse();
 }

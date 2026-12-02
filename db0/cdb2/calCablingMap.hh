@@ -50,11 +50,6 @@ public:
   int getGenericGlobalChipID(unsigned int asicid) const;
   unsigned int getGenericASICID(unsigned int globalchipid) const;
 
-  bool         getNextPixelID(unsigned int &ID);
-  bool         getNextFibreID(unsigned int &ID);
-  bool         getNextTileID(unsigned int &ID);
-  bool         getNextID(TYPE type, unsigned int &ID);
-
   void         readJson(std::string filename);
 
   std::string getSchema() override {return fSchema;}
@@ -71,18 +66,9 @@ private:
     unsigned int globalchipid;
     std::map<int, int> links;
   };
-  // -- map<globalchipid, constants>
-  //std::map<unsigned int, constants> fMapConstants;
-  //std::map<unsigned int, constants>::iterator fMapConstantsIt{fMapConstants.end()};
-
-  // -- need one for each enum TYPE (pixel, fibres, tiles, generic)
-  // -- keyed by globalchipid
-  // -- this is the main map, for real access use the above function optimized for fast access
+  // -- keyed by globalchipid, one inner map per TYPE
+  // -- fast asicid access uses fAsicToGlobal
   std::map<int, std::map<unsigned int, constants>> fMapConstants;
-  std::map<unsigned int, constants>::iterator fMapConstantsPixelIt;
-  std::map<unsigned int, constants>::iterator fMapConstantsFibreIt;
-  std::map<unsigned int, constants>::iterator fMapConstantsTileIt;
-  std::map<unsigned int, constants>::iterator fMapConstantsGenericIt;
 
   // -- asicid -> globalchipid. 14-bit id, so 16384 slots. -1 means "not in the map".
   static constexpr unsigned int kAsicSlots = 16384;
