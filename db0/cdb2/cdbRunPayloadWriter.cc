@@ -30,8 +30,9 @@ using namespace std;
 // 
 // ./bin/cdbRunPayloadWriter -m pixelmask-ideal -a "ideal tag, for completeness only" -t mcidealv6.9 -r 1
 // 
-// ./bin/cdbRunPayloadWriter -m cablingmap-ideal -f cablingmap-ideal-test.json
-// ./bin/cdbRunPayloadWriter -m cablingmap -d payloads -a "ideal cabling map for 2026 with all subsystems" -t datav8.0=2026V0 -m 2026
+// ./bin/cdbRunPayloadWriter -m cablingmap-ideal -f ascii/cablingMap-ideal.json
+// ./bin/cdbRunPayloadWriter -c cablingmap -f ascii/cablingMap-ideal.json -p payloads -a "ideal cabling map for 2026 with all subsystems" -t datav8.0=2026V0 -i 1
+// ./bin/cdbRunPayloadWriter -m cablingmap-2026swap -f ascii/cablingMap-ideal.json -p payloads -a "2026 cabling map with sensor id swap" -t datav8.0=2026V0 -i 1
 // ----------------------------------------------------------------------
 
 
@@ -45,13 +46,17 @@ int main(int argc, const char* argv[]) {
   string tagname("unset");
   string inputfiledir("unset");
   string annotation("unset");
+  string payloaddir(".");
   int run(1);
+  int iov(1);
   
   for (int i = 0; i < argc; i++) {
     if (!strcmp(argv[i], "-a")) {  annotation = argv[++i];  }
     if (!strcmp(argv[i], "-d")) {  inputfiledir = argv[++i];  }
     if (!strcmp(argv[i], "-f")) {  filename = argv[++i];  }
+    if (!strcmp(argv[i], "-i")) {  iov = atoi(argv[++i]);  }
     if (!strcmp(argv[i], "-m")) {  mode = argv[++i];  }
+    if (!strcmp(argv[i], "-p")) {  payloaddir = argv[++i];  }
     if (!strcmp(argv[i], "-r")) {  run = atoi(argv[++i]);  }
     if (!strcmp(argv[i], "-t")) {  tagname = argv[++i];  }
     if (!strcmp(argv[i], "-u")) {  uri = argv[++i];  }
@@ -268,6 +273,23 @@ int main(int argc, const char* argv[]) {
       return 0;
     }
     writer.writeCablingMapIdealInput(filename, annotation);
+    return 0;
+  }
+
+  // -- cablingmap with the 2026 sensor-id swap
+  if (mode == "cablingmap-2026swap") {
+    if (filename == "unset") {
+      cout << "Error: filename is unset" << endl;
+      cout << "Usage: cdbRunPayloadWriter -m cablingmap-2026swap -f filename -t tag [-p payloaddir] [-a annotation] [-i iov]" << endl;
+      return 0;
+    }
+    cout << "== cdbRunPayloadWriter::main> writing cablingmap 2026 swap payload" << endl;
+    cout << "   payloaddir: " << payloaddir << endl;
+    cout << "   tagname: " << tagname << endl;
+    cout << "   filename: " << filename << endl;
+    cout << "   annotation: " << annotation << endl;
+    cout << "   iov: " << iov << endl;
+    writer.writeCablingMapPayload2026Swap(payloaddir, tagname, filename, annotation, iov);
     return 0;
   }
 
