@@ -80,7 +80,9 @@ calAbs* Mu3eCalFactory::createClass(string name, string tag) {
 // ----------------------------------------------------------------------
 calAbs* Mu3eCalFactory::createClassWithDB(string name, string tag, cdbAbs *db) {
   calAbs* a(0);
-  if (name.find("detconfv1_") != string::npos)  {
+  if (name.find("cablingmap_") != string::npos)  {
+    a = new calCablingMap(db, tag);
+  } else if (name.find("detconfv1_") != string::npos)  {
     cout << "ERROR: detconfv1_ is deprecated. Use detsetupv1_ instead" << endl;
     return 0;
     a = new calDetConfV1(db, tag);
@@ -90,6 +92,8 @@ calAbs* Mu3eCalFactory::createClassWithDB(string name, string tag, cdbAbs *db) {
     a = new calEventStuffV1(db, tag);
   } else if (name.find("eventstuffv2_") != string::npos)  {
     a = new calEventStuffV2(db, tag);
+  } else if (name.find("eventstuffv3_") != string::npos)  {
+    a = new calEventStuffV3(db, tag);
   } else if (name.find("fibrealignment_") != string::npos) {
     a = new calFibreAlignment(db, tag);
   } else if (name.find("fibrequality_") != string::npos)  {
@@ -132,13 +136,13 @@ calAbs* Mu3eCalFactory::createClassWithDB(string name, string tag, cdbAbs *db) {
 // ----------------------------------------------------------------------
 calAbs* Mu3eCalFactory::createClassFromFile(string hash, string dir) {
   calAbs* a(0);
-  if (hash.find("detconfv1_") != string::npos)  {
+  if (hash.find("cablingmap_") != string::npos)  {
+    a = new calCablingMap();
+  } else if (hash.find("detconfv1_") != string::npos)  {
     cout << "ERROR: detconfv1 is deprecated. Use detsetupv1_ instead" << endl;
     return 0;
   } else if (hash.find("detsetupv1_") != string::npos)  {
     a = new calDetSetupV1();
-  } else if (hash.find("cablingmap_") != string::npos)  {
-    a = new calCablingMap();
   } else if (hash.find("eventstuffv1_") != string::npos)  {
     a = new calEventStuffV1();
   } else if (hash.find("eventstuffv2_") != string::npos)  {
