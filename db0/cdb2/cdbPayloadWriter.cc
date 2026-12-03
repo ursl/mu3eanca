@@ -1384,69 +1384,111 @@ void cdbPayloadWriter::writeEventStuffV3IdealInput(std::string filename, std::st
     cerr << "   ->cdbWritePayload::writeEventStuffV3IdealInput> ERROR: cannot open " << filename << endl;
     return;
   }
-  ONS << "{ " << endl
-      << "  \"eventdata\" : {" << endl
-      << "    \"startframedata\" : 0," << endl
-      << "    \"endframedata\" : -1," << endl
-      << "    \"firstframewithfebproblems\" : -1," << endl
-      << "    \"n_ts\" : -1," << endl
-      << "    \"n_unexpected_ts\" : -1," << endl
-      << "    \"n_midasevent\" : -1," << endl
-      << "    \"n_inv_dsin\" : -1" << endl
-      << "  }," << endl
-      << "  \"pixeldata\" : {" << endl
-      << "    \"startframegooddata\" : 0," << endl
-      << "    \"endframegooddata\" : -1," << endl
-      << "    \"firstframewithfebunsortedhitdata\" : -1," << endl
-      << "    \"pixel_febs_ok\" : false," << endl
-      << "    \"n_phit\" : -1," << endl
-      << "    \"n_phit_dup\" : -1," << endl
-      << "    \"maskdirname\" : \"nada\"," << endl
-      << "    \"maskdirname_ok\" : false" << endl
-      << "  }," << endl
-      << "  \"tiledata\" : {" << endl
-      << "    \"startframegooddata\" : 0," << endl
-      << "    \"endframegooddata\" : -1," << endl
-      << "    \"firstframewithfebunsortedhitdata\" : -1," << endl
-      << "    \"n_thit\" : -1," << endl
-      << "    \"tile_febs_ok\" : false" << endl
-      << "  }," << endl
-      << "  \"fibredata\" : {" << endl
-      << "    \"startframegooddata\" : 0," << endl
-      << "    \"endframegooddata\" : -1," << endl
-      << "    \"firstframewithfebunsortedhitdata\" : -1," << endl
-      << "    \"n_fhit\" : -1," << endl
-      << "    \"fibre_febs_ok\" : false" << endl
-      << "  }," << endl
-      << "  \"daqdata\" : {" << endl
-      << "    \"n_deff\" : 0," << endl
-      << "    \"deff_name\" : []," << endl
-      << "    \"deff_value\" : []," << endl
-      << "    \"n_link\" : 0," << endl
-      << "    \"lvde_name\" : []," << endl
-      << "    \"lvde_value\" : []" << endl
-      << "  }," << endl
-      << "  \"magnetdata\" : {" << endl
-      << "    \"current_0\" : -1," << endl
-      << "    \"current_1\" : -1" << endl
-      << "  }," << endl
-      << "  \"beamdata\" : {" << endl
-      << "    \"beam_shutter\" : -1," << endl
-      << "    \"proton_current\" : -1," << endl
-      << "    \"filename\" : \"nada\"" << endl
-      << "  }," << endl
-      << "  \"reservedata\" : {" << endl
-      << "    \"nint\" : 0," << endl
-      << "    \"int_name\" : []," << endl
-      << "    \"int_value\" : []," << endl
-      << "    \"nuint64\" : 0," << endl
-      << "    \"uint64_name\" : []," << endl
-      << "    \"uint64_value\" : []," << endl
-      << "    \"ndouble\" : 0," << endl
-      << "    \"double_name\" : []," << endl
-      << "    \"double_value\" : []" << endl
-      << "  }" << endl
-      << "}" << endl;
+  ONS << R"json({
+  "eventdata" : {
+    "startframedata" : 0,
+    "endframedata" : 18446744073709551615,
+    "firstframewithfebproblems" : 18446744073709551615,
+    "n_ts" : 999999,
+    "n_unexpected_ts" : 0,
+    "n_midasevent" : 9999,
+    "n_inv_dsin" : 0
+  },
+  "pixeldata" : {
+    "startframegooddata" : 0,
+    "endframegooddata" : 18446744073709551615,
+    "firstframewithfebunsortedhitdata" : 18446744073709551615,
+    "pixel_febs_ok" : true,
+    "n_phit" : 388131717,
+    "n_phit_dup" : 24660,
+    "maskdirname" : "/home/mu3e/online/online/userfiles/tdac_files/19112026_NoiseScan30V_1degree_Th123",
+    "maskdirname_ok" : true
+  },
+  "tiledata" : {
+    "startframegooddata" : 0,
+    "endframegooddata" : 18446744073709551615,
+    "firstframewithfebunsortedhitdata" : 18446744073709551615,
+    "n_thit" : 103037048,
+    "tile_febs_ok" : true
+  },
+  "fibredata" : {
+    "startframegooddata" : 0,
+    "endframegooddata" : 18446744073709551615,
+    "firstframewithfebunsortedhitdata" : 18446744073709551615,
+    "n_fhit" : 526315188,
+    "fibre_febs_ok" : true
+  },
+  "daqdata" : {
+    "n_deff" : 15,
+    "deff_name" : [
+      "Central pixel sorter",
+      "Central pixel FEB to SWB",
+      "Central pixel SWB to farm",
+      "Central pixel farm",
+      "Central pixel total",
+      "DS tile sorter",
+      "DS tile FEB to SWB",
+      "DS tile SWB to farm",
+      "DS tile farm",
+      "DS tile total",
+      "SciFi sorter",
+      "SciFi FEB to SWB",
+      "SciFi SWB to farm",
+      "SciFi farm",
+      "SciFi total"
+    ],
+    "deff_value" : [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0],
+    "n_link" : 24,
+    "lvde_name" : [
+      "Pixel links active",
+      "Pixel links bad status",
+      "Pixel links with errors",
+      "Pixel disparity rate",
+      "Pixel 8b10b rate",
+      "Pixel realign rate",
+      "Pixel out of phase rate",
+      "Pixel hit rate",
+      "Tile links active",
+      "Tile links bad status",
+      "Tile links with errors",
+      "Tile disparity rate",
+      "Tile 8b10b rate",
+      "Tile realign rate",
+      "Tile out of phase rate",
+      "Tile hit rate",
+      "SciFi links active",
+      "SciFi links bad status",
+      "SciFi links with errors",
+      "SciFi disparity rate",
+      "SciFi 8b10b rate",
+      "SciFi realign rate",
+      "SciFi out of phase rate",
+      "SciFi hit rate"
+    ],
+    "lvde_value" : [394, 0, 0, 0, 0, 0, 0, 999999, 91, 0, 0, 0, 0, 0, 0, 999999, 75, 0, 0, 0, 0, 0, 0, 999999]
+  },
+  "magnetdata" : {
+    "current_0" : 96.08409881591797,
+    "current_1" : 67.98709869384766
+  },
+  "beamdata" : {
+    "beam_shutter" : 1,
+    "proton_current" : 2162.7197265625,
+    "filename" : "msetpoint/Mu3e_2026_HULK_ON_InitialGuess_4.9e7_150kV.json"
+  },
+  "reservedata" : {
+    "nint" : 0,
+    "int_name" : [],
+    "int_value" : [],
+    "nuint64" : 0,
+    "uint64_name" : [],
+    "uint64_value" : [],
+    "ndouble" : 0,
+    "double_name" : [],
+    "double_value" : []
+  }
+}
+)json";
   ONS.close();
 }
 

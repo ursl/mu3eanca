@@ -10,15 +10,11 @@
 using namespace std;
 
 // ----------------------------------------------------------------------
+calEventStuffV3::calEventStuffV3() = default;
+
+
+// ----------------------------------------------------------------------
 calEventStuffV3::calEventStuffV3(cdbAbs *db) : calAbs(db) {
-  fSchema = "eventdata.(ull_startframedata,ull_endframedata,ull_firstframewithfebproblems,ull_n_ts,ull_n_unexpected_ts,ull_n_midasevent,ull_n_inv_dsin)";
-  fSchema += ",pixeldata.(ull_startframegooddata,ull_endframegooddata,ull_firstframewithfebunsortedhitdata,b_pixel_febs_ok,ull_n_phit,ull_n_phit_dup,s_maskdirname,b_maskdirname_ok)";
-  fSchema += ",tiledata.(ull_startframegooddata,ull_endframegooddata,ull_firstframewithfebunsortedhitdata,ull_n_thit,b_tile_febs_ok)";
-  fSchema += ",fibredata.(ull_startframegooddata,ull_endframegooddata,ull_firstframewithfebunsortedhitdata,ull_n_fhit,b_fibre_febs_ok)";
-  fSchema += ",daqdata.(i_n_deff[,s_deff_name][,d_deff_value],i_n_link[,s_lvde_name][,d_lvde_value])";
-  fSchema += ",magnetdata.(d_current_0,d_current_1)";
-  fSchema += ",beamdata.(d_beam_shutter,d_proton_current,s_filename)";
-  fSchema += ",reservedata.(i_nint[,s_int_name][,i_int_value],i_nuint64[,s_uint64_name][,ull_uint64_value],i_ndouble[,s_double_name][,d_double_value])";
 }
 
 
@@ -616,6 +612,46 @@ string calEventStuffV3::readJSON(string filename) {
     takeU64(fConstants.fibreData.startFrameGoodData, jsonGetValue(text, vector<string>{"fibredata", "startframegooddata"}));
     takeU64(fConstants.fibreData.endFrameGoodData, jsonGetValue(text, vector<string>{"fibredata", "endframegooddata"}));
     takeU64(fConstants.fibreData.firstFrameWithFEBUnsortedHitData, jsonGetValue(text, vector<string>{"fibredata", "firstframewithfebunsortedhitdata"}));
+
+    takeU64(fConstants.eventData.n_ts, jsonGetValue(text, vector<string>{"eventdata", "n_ts"}));
+    takeU64(fConstants.eventData.n_unexpected_ts, jsonGetValue(text, vector<string>{"eventdata", "n_unexpected_ts"}));
+    takeU64(fConstants.eventData.n_midasEvent, jsonGetValue(text, vector<string>{"eventdata", "n_midasevent"}));
+    takeU64(fConstants.eventData.n_inv_dsin, jsonGetValue(text, vector<string>{"eventdata", "n_inv_dsin"}));
+
+    takeBool(fConstants.pixelData.pixel_febs_ok, jsonGetValue(text, vector<string>{"pixeldata", "pixel_febs_ok"}));
+    takeU64(fConstants.pixelData.n_phit, jsonGetValue(text, vector<string>{"pixeldata", "n_phit"}));
+    takeU64(fConstants.pixelData.n_phit_dup, jsonGetValue(text, vector<string>{"pixeldata", "n_phit_dup"}));
+    string mask = jsonGetString(text, vector<string>{"pixeldata", "maskdirname"});
+    if (!mask.empty() && mask != "parseError") fConstants.pixelData.maskdirname = mask;
+    takeBool(fConstants.pixelData.maskdirname_ok, jsonGetValue(text, vector<string>{"pixeldata", "maskdirname_ok"}));
+
+    takeU64(fConstants.tileData.n_thit, jsonGetValue(text, vector<string>{"tiledata", "n_thit"}));
+    takeBool(fConstants.tileData.tile_febs_ok, jsonGetValue(text, vector<string>{"tiledata", "tile_febs_ok"}));
+
+    takeU64(fConstants.fibreData.n_fhit, jsonGetValue(text, vector<string>{"fibredata", "n_fhit"}));
+    takeBool(fConstants.fibreData.fibre_febs_ok, jsonGetValue(text, vector<string>{"fibredata", "fibre_febs_ok"}));
+
+    vector<string> deffNames = jsonStringArray(text, "deff_name");
+    vector<double> deffValues = jsonDoubleArray(text, "deff_value");
+    int nDeff = static_cast<int>(min(deffNames.size(), deffValues.size()));
+    fConstants.daqData.n_deff = nDeff;
+    fConstants.daqData.deff_names.assign(deffNames.begin(), deffNames.begin() + nDeff);
+    fConstants.daqData.deff_values.assign(deffValues.begin(), deffValues.begin() + nDeff);
+
+    vector<string> lvdeNames = jsonStringArray(text, "lvde_name");
+    vector<double> lvdeValues = jsonDoubleArray(text, "lvde_value");
+    int nLink = static_cast<int>(min(lvdeNames.size(), lvdeValues.size()));
+    fConstants.daqData.n_link = nLink;
+    fConstants.daqData.lvde_names.assign(lvdeNames.begin(), lvdeNames.begin() + nLink);
+    fConstants.daqData.lvde_values.assign(lvdeValues.begin(), lvdeValues.begin() + nLink);
+
+    takeDouble(fConstants.magnetData.current_0, jsonGetValue(text, vector<string>{"magnetdata", "current_0"}));
+    takeDouble(fConstants.magnetData.current_1, jsonGetValue(text, vector<string>{"magnetdata", "current_1"}));
+
+    takeDouble(fConstants.beamData.beam_shutter, jsonGetValue(text, vector<string>{"beamdata", "beam_shutter"}));
+    takeDouble(fConstants.beamData.proton_current, jsonGetValue(text, vector<string>{"beamdata", "proton_current"}));
+    string fname = jsonGetString(text, vector<string>{"beamdata", "filename"});
+    if (!fname.empty() && fname != "parseError") fConstants.beamData.filename = fname;
   }
   return text;
 }

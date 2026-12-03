@@ -13,7 +13,7 @@
 class calEventStuffV3 : public calAbs {
 public:
 
-  calEventStuffV3() = default;
+  calEventStuffV3();
   calEventStuffV3(cdbAbs *db);
   calEventStuffV3(cdbAbs *db, std::string tag);
   ~calEventStuffV3();
@@ -183,7 +183,16 @@ private:
 
   void readBLOB(std::vector<char>::iterator& it, constants& c);
 
-  std::string fSchema;
+  std::string fSchema{
+    "eventdata.(ull_startframedata,ull_endframedata,ull_firstframewithfebproblems,ull_n_ts,ull_n_unexpected_ts,ull_n_midasevent,ull_n_inv_dsin)"
+    ",pixeldata.(ull_startframegooddata,ull_endframegooddata,ull_firstframewithfebunsortedhitdata,b_pixel_febs_ok,ull_n_phit,ull_n_phit_dup,s_maskdirname,b_maskdirname_ok)"
+    ",tiledata.(ull_startframegooddata,ull_endframegooddata,ull_firstframewithfebunsortedhitdata,ull_n_thit,b_tile_febs_ok)"
+    ",fibredata.(ull_startframegooddata,ull_endframegooddata,ull_firstframewithfebunsortedhitdata,ull_n_fhit,b_fibre_febs_ok)"
+    ",daqdata.(i_n_deff[,s_deff_name][,d_deff_value],i_n_link[,s_lvde_name][,d_lvde_value])"
+    ",magnetdata.(d_current_0,d_current_1)"
+    ",beamdata.(d_beam_shutter,d_proton_current,s_filename)"
+    ",reservedata.(i_nint[,s_int_name][,i_int_value],i_nuint64[,s_uint64_name][,ull_uint64_value],i_ndouble[,s_double_name][,d_double_value])"
+  };
 
   constants fConstants;
 };
