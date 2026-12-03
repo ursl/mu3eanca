@@ -65,6 +65,9 @@ Mu3eConditions::Mu3eConditions(std::string gt, cdbAbs *db) : fDB(db), fGT(gt) {
   int verbose(0);
   calAbs *cal(0);
   cout << "Mu3eConditions::Mu3eConditions> creating basic classes" << endl;
+  cal = createClass("cablingmap_");
+  if (cal) cal->setVerbosity(verbose);
+
   cal = createClass("detsetupv1_");
   if (cal) cal->setVerbosity(verbose);
 
@@ -121,7 +124,10 @@ calAbs* Mu3eConditions::createClass(string name) {
   }
 
   if (string::npos != tag.find("nada")) {
-    cout << "Mu3eConditions::createClass> No tag " << name << " in GT " << fGT << ", not creating " << name << endl;
+    cout << "Mu3eConditions::createClass> ------- No tag " << name 
+         << " in GT " << fGT << ", not creating " << name 
+         << " (not a problem, a priori: life moves on, conscious decision, ...)"
+         << endl;
     return 0;
   }
 
