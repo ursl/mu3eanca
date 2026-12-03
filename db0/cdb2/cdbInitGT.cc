@@ -73,9 +73,11 @@ int main(int argc, const char* argv[]) {
   // ----------------------------------------------------------------------
   map<string, structGT> iniStructGT = {
     // -- v8.1
+    //    + eventstuffV3
+    //    + cablingMap
     {"mcidealv8.1V0", {
       .gt = "mcidealv8.1V0",
-      .tags = {"cablingmap_ideal", "detsetupv1_ideal", "eventstuffv2_ideal", 
+      .tags = {"cablingmap_ideal", "detsetupv1_ideal", "eventstuffv3_ideal", 
                "fibrealignment_", "fibrequality_ideal",
                "mppcalignment_", 
                "pixelalignment_", "pixelqualitylm_ideal", "pixelefficiency_ideal", "pixeltimecalibration_ideal", 
@@ -85,7 +87,7 @@ int main(int argc, const char* argv[]) {
     }},
     {"datav8.1=2026V0", {
       .gt = "datav8.1=2026V0",
-      .tags = {"cablingmap_", "detsetupv1_datav7.1=2026V0", "eventstuffv2_datav7.1=2026V0", 
+      .tags = {"cablingmap_", "detsetupv1_datav7.1=2026V0", "eventstuffv3_datav7.1=2026V0", 
                "fibrealignment_", "fibrequality_", 
                "mppcalignment_",    
                "pixelalignment_", "pixelqualitylm_datav7.1=2026V1", "pixelefficiency_", "pixeltimecalibration_", 
@@ -95,7 +97,7 @@ int main(int argc, const char* argv[]) {
     }}, 
     {"mcrealisticv8.1=2026V0", {
       .gt = "mcrealisticv8.1=2026V0",
-      .tags = {"cablingmap_", "detsetupv1_datav7.1=2026V0", "eventstuffv2_datav7.1=2026V0", 
+      .tags = {"cablingmap_", "detsetupv1_datav7.1=2026V0", "eventstuffv3_datav7.1=2026V0", 
                "fibrealignment_", "fibrequality_datav8.0=2026V0", 
                "mppcalignment_", 
                "pixelalignment_", "pixelefficiency_datav8.0=2026V0", "pixelqualitylm_datav7.1=2026V1", "pixeltimecalibration_", 
@@ -444,7 +446,13 @@ int main(int argc, const char* argv[]) {
         writer.writeEventStuffV2Payloads(payloaddir, tagLabel, string(LOCALDIR) + "/ascii/eventstuffv2-ideal.json", tagComments[it2], 1);
         writeInitialTag(jsondir, gt, it2, tagComments[it2]);
       }
-      
+
+      if (string::npos != it2.find("eventstuffv3_")) {
+        writer.writeEventStuffV3Payloads(payloaddir, tagLabel, string(LOCALDIR) + "/ascii/eventstuffv3-ideal.json", tagComments[it2], 1);
+        writeInitialTag(jsondir, gt, it2, tagComments[it2]);
+      }
+
+
       if (string::npos != it2.find("pixelefficiency_")) {
         asciiFilename = string(LOCALDIR) + "/tmp-pixelefficiency-" + tagLabel + ".csv";
         writer.writePixelEfficiencyIdealInput(asciiFilename, payloadMode);
