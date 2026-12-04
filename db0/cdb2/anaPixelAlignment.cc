@@ -29,10 +29,13 @@
 #include "calPixelAlignment.hh"
 #include "calCablingMap.hh"
 
-#include "util.hh"
+#include "util.hh" 
+#include "mu3ePlotUtils.hh"
 
 using namespace std;
 
+
+mu3ePlotUtils gpu;
 // ----------------------------------------------------------------------
 // anaPixelPixelAlignment 
 // ----------------
@@ -41,6 +44,7 @@ using namespace std;
 //
 // ----------------------------------------------------------------------
 
+void plotPositions(calPixelAlignment *pPA);
 
 // ----------------------------------------------------------------------
 int main(int argc, char *argv[]) {
@@ -50,9 +54,11 @@ int main(int argc, char *argv[]) {
   string gt("datav8.1=2026V0");
   string db("/Users/ursl/data/mu3e/test-cdb");
   int verbose(0);
+  int runnumber(1);
   for (int i = 0; i < argc; i++) {
     if (!strcmp(argv[i], "-db"))    {db = argv[++i];}  
     if (!strcmp(argv[i], "-g"))     {gt = argv[++i];}
+    if (!strcmp(argv[i], "-r"))     {runnumber = atoi(argv[++i]);}
     if (!strcmp(argv[i], "-v"))     {verbose = 1;}
   }
 
@@ -69,6 +75,8 @@ int main(int argc, char *argv[]) {
   // -- initialize the conditions
   Mu3eConditions *pDC = Mu3eConditions::instance(gt, pDB);
   pDC->setVerbosity(verbose);
+  cout << "Run number: " << runnumber << endl;
+  pDC->setRunNumber(runnumber);
   vector<string> vTags = pDC->getTags();
   // -- keep the definition of the run ranges from the CDB
   vector<int> vIoV;
@@ -112,6 +120,32 @@ int main(int argc, char *argv[]) {
   }
 
 
+  plotPositions(pPA);
+
+
 }
 
+// ----------------------------------------------------------------------
+void plotPositions(calPixelAlignment *pPA) {
+  TH2D *h2L1  = new TH2D("h2L0", "L0 positions (phi vs z)", 6, -42., 63., 8, -3.15, 3.15);
+  TH2D *h2L2  = new TH2D("h2L1", "L1 positions", 6, -42., 63., 10, -3.15, 3.15);
+  TH2D *h2L3  = new TH2D("h2L2", "L2 positions", 6, -42., 63., 24, -3.15, 3.15);
+  TH2D *h2L3a = new TH2D("h2L2a", "L2 positions", 6, -42., 63., 12, -3.15, 3.15);
+  TH2D *h2L3b = new TH2D("h2L2b", "L2 positions", 6, -42., 63., 12, -3.15, 3.15);
+  // -- loop over all sensors
+  uint32_t id;
+  int station, layer, phi, z;
+  while (pPA->getNextID(id)) {
+    gpu.chipIDSpecBook(id, station, layer, phi, z);
+    cout << "Sensor " << id << " has alignment: " << pPA->vx(id) << ", " << pPA->vy(id) << ", " << pPA->vz(id) 
+    << " station: " << gpu.station(id) 
+    << " layer: " << gpu.layer(id) 
+    << " ladder: " << gpu.ladder(id) 
+    << " chip: " << gpu.chip(id)
+    << " chipIndex: " << gpu.chipIndex(gpu.chip(id), gpu.layer(id))
+    << " specbook -  S" << station << ", LAY" << layer << ", LDR" << phi << ", CHP" << z
+    << endl;
+    
+  }
+}
 
