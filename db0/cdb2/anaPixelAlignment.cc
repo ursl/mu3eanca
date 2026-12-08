@@ -1,5 +1,6 @@
 #include <Rtypes.h>
 #include <TAttMarker.h>
+#include <TVector3.h>
 #include <iostream>
 #include <fstream>
 #include <string>
@@ -12,6 +13,7 @@
 #include <TTree.h>
 #include <TF1.h>
 #include <TCanvas.h>
+#include <TStyle.h>
 #include <TLatex.h>
 #include <TH1.h>
 #include <TH2.h>
@@ -127,14 +129,15 @@ int main(int argc, char *argv[]) {
 
 // ----------------------------------------------------------------------
 void plotPositions(calPixelAlignment *pPA) {
-  TH2D *h2L1  = new TH2D("h2L0", "L0 positions (phi vs z)", 6, -42., 63., 8, -3.15, 3.15);
-  TH2D *h2L2  = new TH2D("h2L1", "L1 positions", 6, -42., 63., 10, -3.15, 3.15);
-  TH2D *h2L3  = new TH2D("h2L2", "L2 positions", 6, -42., 63., 24, -3.15, 3.15);
-  TH2D *h2L3a = new TH2D("h2L2a", "L2 positions", 6, -42., 63., 12, -3.15, 3.15);
-  TH2D *h2L3b = new TH2D("h2L2b", "L2 positions", 6, -42., 63., 12, -3.15, 3.15);
+  TH2D *h2L1  = new TH2D("h2L1", "L1 positions (phi vs z, topological)", 6, -63., 63., 8, -3.15, 3.15);
+  TH2D *h2L1f = new TH2D("h2L1f", "L1 positions (phi vs z, physical)", 6, -63., 63., 100, -3.15, 3.15);
+  TH2D *h2L2  = new TH2D("h2L2", "L2 positions (phi vs z, topological)", 6, -63., 63., 10, -3.15, 3.15);
+  TH2D *h2L2f = new TH2D("h2L2f", "L2 positions (phi vs z, physical)", 6, -63., 63., 100, -3.15, 3.15);
+  TH2D *h2L3  = new TH2D("h2L2", "L2 positions (phi vs z, topological)", 6, -176., 176., 24, -3.15, 3.15);
+  TH2D *h2L3f = new TH2D("h2L2f", "L2 positions (phi vs z, physical)", 6, -176., 176., 100, -3.15, 3.15);
   // -- loop over all sensors
   uint32_t id;
-  int station, layer, phi, z;
+  int station, layer, phi, z, iphi;
   while (pPA->getNextID(id)) {
     gpu.chipIDSpecBook(id, station, layer, phi, z);
     cout << "Sensor " << id << " has alignment: " << pPA->vx(id) << ", " << pPA->vy(id) << ", " << pPA->vz(id) 
@@ -146,6 +149,68 @@ void plotPositions(calPixelAlignment *pPA) {
     << " specbook -  S" << station << ", LAY" << layer << ", LDR" << phi << ", CHP" << z
     << endl;
     
+    TVector3 v(pPA->vx(id), pPA->vy(id), pPA->vz(id));
+    TVector3 col(pPA->colx(id), pPA->coly(id), pPA->colz(id));
+    TVector3 row(pPA->rowx(id), pPA->rowy(id), pPA->rowz(id));
+
+    if (layer == 1) {
+      iphi = phi + 4;
+      if (iphi > 8) iphi -= 8;
+      h2L1->SetBinContent(z, iphi, id);
+      for (int i = 0; i < pPA->nrow(id); i += 1) {
+        TVector3 pix = v + static_cast<double>(i)* row + 100.*col;
+        int ibinz = h2L1f->GetXaxis()->FindBin(pix.z());
+        int ibinphi = h2L1f->GetYaxis()->FindBin(TMath::ATan2(pix.y(), pix.x()));
+        h2L1f->SetBinContent(ibinz, ibinphi, id);
+      }
+    } else if (layer == 2) {
+      iphi = phi + 5;
+      if (iphi > 10) iphi -= 10;
+      h2L2->SetBinContent(z, iphi, id);
+      for (int i = 0; i < pPA->nrow(id); i += 1) {
+        TVector3 pix = v + static_cast<double>(i)* row + 100.*col;
+        int ibinz = h2L2f->GetXaxis()->FindBin(pix.z());
+        int ibinphi = h2L2f->GetYaxis()->FindBin(TMath::ATan2(pix.y(), pix.x()));
+        h2L2f->SetBinContent(ibinz, ibinphi, id);
+      }
+    } else if (layer == 3) {
+      iphi = phi + 12;
+      if (iphi > 24) {
+        iphi -= 24;
+      } 
+      h2L3->SetBinContent(z, iphi, id);
+      for (int i = 0; i < pPA->nrow(id); i += 1) {
+        TVector3 pix = v + static_cast<double>(i)* row + 100.*col;
+        int ibinz = h2L3f->GetXaxis()->FindBin(pix.z());
+        int ibinphi = h2L3f->GetYaxis()->FindBin(TMath::ATan2(pix.y(), pix.x()));
+        h2L3f->SetBinContent(ibinz, ibinphi, id);
+      }
+    }
   }
+
+  TCanvas *c1 = new TCanvas("c1", "c1", 1200, 800);
+  gStyle->SetOptStat(0);
+  c1->Divide(2, 1);
+  c1->cd(1);
+  h2L1->Draw("textcol");
+  c1->cd(2);
+  h2L1f->Draw("col");
+  c1->SaveAs("h2L1.pdf");
+
+  c1->Clear();
+  c1->Divide(2, 1);
+  c1->cd(1);
+  h2L2->Draw("textcol");
+  c1->cd(2);
+  h2L2f->Draw("col");
+  c1->SaveAs("h2L2.pdf");
+
+  c1->Clear();
+  c1->Divide(2, 1);
+  c1->cd(1);
+  h2L3->Draw("textcol");
+  c1->cd(2);
+  h2L3f->Draw("col");
+  c1->SaveAs("h2L3.pdf");
 }
 
