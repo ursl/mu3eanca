@@ -14,6 +14,7 @@
 #include <TF1.h>
 #include <TCanvas.h>
 #include <TStyle.h>
+#include <TColor.h>
 #include <TLatex.h>
 #include <TH1.h>
 #include <TH2.h>
@@ -129,15 +130,86 @@ int main(int argc, char *argv[]) {
 
 // ----------------------------------------------------------------------
 void plotPositions(calPixelAlignment *pPA) {
-  TH2D *h2L1  = new TH2D("h2L1", "L1 positions (phi vs z, topological)", 6, -63., 63., 8, -3.15, 3.15);
-  TH2D *h2L1f = new TH2D("h2L1f", "L1 positions (phi vs z, physical)", 6, -63., 63., 100, -3.15, 3.15);
-  TH2D *h2L2  = new TH2D("h2L2", "L2 positions (phi vs z, topological)", 6, -63., 63., 10, -3.15, 3.15);
-  TH2D *h2L2f = new TH2D("h2L2f", "L2 positions (phi vs z, physical)", 6, -63., 63., 100, -3.15, 3.15);
-  TH2D *h2L3  = new TH2D("h2L2", "L2 positions (phi vs z, topological)", 6, -176., 176., 24, -3.15, 3.15);
-  TH2D *h2L3f = new TH2D("h2L2f", "L2 positions (phi vs z, physical)", 6, -176., 176., 100, -3.15, 3.15);
+  TH2D *h2L1  = new TH2D("h2L1",  "L1 positions (specbook natural language addressing)", 6, 1., 6.+1., 8, 1, 8+1);
+  TH2D *h2L1f = new TH2D("h2L1f", "L1 positions ", 6, -63., 63., 200, -3.15, 3.15);
+  TH2D *h2L2  = new TH2D("h2L2",  "L2 positions (specbook natural language addressing)", 6, 1., 6.+1., 10, 1, 10+1);
+  TH2D *h2L2f = new TH2D("h2L2f", "L2 positions ", 6, -63., 63., 200, -3.15, 3.15);
+  TH2D *h2L3  = new TH2D("h2L3",  "L3 positions (specbook natural language addressing)", 17, 1., 17.+1., 24, 1, 24+1);
+  TH2D *h2L3f = new TH2D("h2L3f", "L3 positions ", 17, -176., 176., 800, -3.15, 3.15);
+
+  // -- Layer 1
+  h2L1->GetXaxis()->SetTitle("z (specbook)");
+  h2L1->GetYaxis()->SetTitle("#phi (specbook)");
+  for (int i = 1; i <= h2L1->GetXaxis()->GetNbins(); i++) {
+    h2L1->GetXaxis()->SetBinLabel(i, Form("%d", i));
+  }
+  for (int i = 1; i <= h2L1->GetYaxis()->GetNbins(); i++) {
+    h2L1->GetYaxis()->SetBinLabel(i, Form("%d", i));
+  }
+  h2L1f->GetXaxis()->SetTitle("z [mm]");
+  h2L1f->GetYaxis()->SetTitle("#phi [rad]");
+
+  // -- Layer 2
+  h2L2->GetXaxis()->SetTitle("z (specbook)");
+  h2L2->GetYaxis()->SetTitle("#phi (specbook)");
+  for (int i = 1; i <= h2L2->GetXaxis()->GetNbins(); i++) {
+    h2L2->GetXaxis()->SetBinLabel(i, Form("%d", i));
+  }
+  for (int i = 1; i <= h2L2->GetYaxis()->GetNbins(); i++) {
+    h2L2->GetYaxis()->SetBinLabel(i, Form("%d", i));
+  }
+  h2L2f->GetXaxis()->SetTitle("z [mm]");
+  h2L2f->GetYaxis()->SetTitle("#phi [rad]");
+
+  // -- Layer 3
+  h2L3->GetXaxis()->SetTitle("z (specbook)");
+  h2L3->GetYaxis()->SetTitle("#phi (specbook)");
+  for (int i = 1; i <= h2L3->GetXaxis()->GetNbins(); i++) {
+    h2L3->GetXaxis()->SetBinLabel(i, Form("%d", i));
+  }
+  for (int i = 1; i <= h2L3->GetYaxis()->GetNbins(); i++) {
+    h2L3->GetYaxis()->SetBinLabel(i, Form("%d", i));
+  }
+  h2L3f->GetXaxis()->SetTitle("z [mm]");
+  h2L3f->GetYaxis()->SetTitle("#phi [rad]");
+
+  // Negative tick length draws the marks outside the frame. The color
+  // histograms are clones of these, so they keep the same axes.
+  auto ticksOut = [](TH1* h) {
+    h->GetXaxis()->SetTickLength(-0.01f);
+    h->GetYaxis()->SetTickLength(-0.01f);
+  };
+  for (TH1* h : {h2L1, h2L1f, h2L2, h2L2f, h2L3, h2L3f}) ticksOut(h);
+
+  // The physical maps have the tick marks outside, so the numeric labels
+  // and the axis titles need to sit beyond them.
+  auto labelsOut = [](TH1* h) {
+    h->GetXaxis()->SetLabelOffset(0.01f);
+    h->GetYaxis()->SetLabelOffset(0.01f);
+    // The x title is centered so it sits under the numbers rather than on the
+    // last one. The y title stays at the left, past the numeric labels.
+    h->GetXaxis()->SetTitleOffset(1.2f);
+    h->GetYaxis()->SetTitleOffset(1.2f);
+  };
+  for (TH1* h : {h2L1f, h2L2f, h2L3f}) labelsOut(h);
+
   // -- loop over all sensors
   uint32_t id;
   int station, layer, phi, z, iphi;
+
+  struct lab { double z, phi; uint32_t id; };
+  vector<lab> labsL1, labsL2, labsL3;
+
+  // A row walk revisits the same phi bin. That is still one sensor.
+  // A different sensor in that bin is the flat-ladder overlap: keep it as
+  // kOverlap so the later id does not hide the earlier one.
+  const double kOverlap = 1.e9;
+  auto fillId = [](TH2D* h, int ix, int iy, uint32_t sid, double overlap) {
+    double prev = h->GetBinContent(ix, iy);
+    if (prev != 0. && prev != static_cast<double>(sid)) h->SetBinContent(ix, iy, overlap);
+    else if (prev == 0.) h->SetBinContent(ix, iy, sid);
+  };
+
   while (pPA->getNextID(id)) {
     gpu.chipIDSpecBook(id, station, layer, phi, z);
     cout << "Sensor " << id << " has alignment: " << pPA->vx(id) << ", " << pPA->vy(id) << ", " << pPA->vz(id) 
@@ -154,63 +226,178 @@ void plotPositions(calPixelAlignment *pPA) {
     TVector3 row(pPA->rowx(id), pPA->rowy(id), pPA->rowz(id));
 
     if (layer == 1) {
-      iphi = phi + 4;
-      if (iphi > 8) iphi -= 8;
-      h2L1->SetBinContent(z, iphi, id);
+      h2L1->SetBinContent(z, phi, id);
       for (int i = 0; i < pPA->nrow(id); i += 1) {
         TVector3 pix = v + static_cast<double>(i)* row + 100.*col;
         int ibinz = h2L1f->GetXaxis()->FindBin(pix.z());
         int ibinphi = h2L1f->GetYaxis()->FindBin(TMath::ATan2(pix.y(), pix.x()));
-        h2L1f->SetBinContent(ibinz, ibinphi, id);
+        fillId(h2L1f, ibinz, ibinphi, id, kOverlap);
       }
+
+      // -- once per sensor, inside the layer == 1 block
+      int imid = pPA->nrow(id) / 2;
+      TVector3 mid = v + static_cast<double>(imid) * row + 100. * col;
+      labsL1.push_back({mid.Z(), TMath::ATan2(mid.Y(), mid.X()), id});
+
     } else if (layer == 2) {
-      iphi = phi + 5;
-      if (iphi > 10) iphi -= 10;
-      h2L2->SetBinContent(z, iphi, id);
+      h2L2->SetBinContent(z, phi, id);
       for (int i = 0; i < pPA->nrow(id); i += 1) {
         TVector3 pix = v + static_cast<double>(i)* row + 100.*col;
         int ibinz = h2L2f->GetXaxis()->FindBin(pix.z());
         int ibinphi = h2L2f->GetYaxis()->FindBin(TMath::ATan2(pix.y(), pix.x()));
-        h2L2f->SetBinContent(ibinz, ibinphi, id);
+        fillId(h2L2f, ibinz, ibinphi, id, kOverlap);
       }
+      // -- once per sensor, inside the layer == 2 block
+      int imid = pPA->nrow(id) / 2;
+      TVector3 mid = v + static_cast<double>(imid) * row + 100. * col;
+      labsL2.push_back({mid.Z(), TMath::ATan2(mid.Y(), mid.X()), id});
     } else if (layer == 3) {
-      iphi = phi + 12;
-      if (iphi > 24) {
-        iphi -= 24;
-      } 
-      h2L3->SetBinContent(z, iphi, id);
+      h2L3->SetBinContent(z, phi, id);
       for (int i = 0; i < pPA->nrow(id); i += 1) {
         TVector3 pix = v + static_cast<double>(i)* row + 100.*col;
         int ibinz = h2L3f->GetXaxis()->FindBin(pix.z());
         int ibinphi = h2L3f->GetYaxis()->FindBin(TMath::ATan2(pix.y(), pix.x()));
-        h2L3f->SetBinContent(ibinz, ibinphi, id);
+        fillId(h2L3f, ibinz, ibinphi, id, kOverlap);
       }
+      // -- once per sensor, inside the layer == 3 block
+      int imid = pPA->nrow(id) / 2;
+      TVector3 mid = v + static_cast<double>(imid) * row + 100. * col;
+      labsL3.push_back({mid.Z(), TMath::ATan2(mid.Y(), mid.X()), id});
     }
   }
+
+  // One color per ladder. Ladders are ordered by their lowest sensor id:
+  // that ladder is blue, the one with the highest sensor id is yellow.
+  auto ladderKey = [](uint32_t sid) {
+    return (gpu.station(sid) << 8) | gpu.ladder(sid);
+  };
+  auto ranksFor = [&](TH2D* hId) {
+    map<int, uint32_t> minId;
+    map<uint32_t, int> keyOf;
+    for (int ix = 1; ix <= hId->GetNbinsX(); ++ix) {
+      for (int iy = 1; iy <= hId->GetNbinsY(); ++iy) {
+        auto sid = static_cast<uint32_t>(hId->GetBinContent(ix, iy));
+        if (sid == 0) continue;
+        int key = ladderKey(sid);
+        keyOf[sid] = key;
+        auto it = minId.find(key);
+        if (it == minId.end() || sid < it->second) minId[key] = sid;
+      }
+    }
+    vector<pair<uint32_t, int>> order;
+    for (const auto& kv : minId) order.push_back({kv.second, kv.first});
+    sort(order.begin(), order.end());
+    map<int, int> rankOf;
+    for (int i = 0; i < static_cast<int>(order.size()); ++i) rankOf[order[i].second] = i + 1;
+    map<uint32_t, int> idRank;
+    for (const auto& kv : keyOf) idRank[kv.first] = rankOf[kv.second];
+    return idRank;
+  };
+  auto colorCopy = [&](TH2D* hId, const map<uint32_t, int>& idRank, const char* name) {
+    int n = 0;
+    for (const auto& kv : idRank) if (kv.second > n) n = kv.second;
+    auto* h = static_cast<TH2D*>(hId->Clone(name));
+    for (int ix = 1; ix <= h->GetNbinsX(); ++ix) {
+      for (int iy = 1; iy <= h->GetNbinsY(); ++iy) {
+        double c = h->GetBinContent(ix, iy);
+        if (c == 0.) continue;
+        if (c == kOverlap) {
+          h->SetBinContent(ix, iy, n + 1);
+          continue;
+        }
+        h->SetBinContent(ix, iy, idRank.at(static_cast<uint32_t>(c)));
+      }
+    }
+    // Rank n+1 is the overlap level. Both panels of a layer share this range.
+    h->SetMinimum(0.5);
+    h->SetMaximum(n + 1.5);
+    return h;
+  };
+  // n ladder colors, blue to yellow. The overlap level is white, appended
+  // after the gradient so it is not blended with yellow.
+  auto blueToYellow = [](int n) {
+    if (n < 1) n = 1;
+    Double_t stops[] = {0., 1.};
+    Double_t red[]   = {0., 1.};
+    Double_t green[] = {0., 1.};
+    Double_t blue[]  = {1., 0.};
+    int base = TColor::CreateGradientColorTable(2, stops, red, green, blue, n);
+    vector<int> colors(n + 1);
+    for (int i = 0; i < n; ++i) colors[i] = base + i;
+    colors[n] = TColor::GetColor(1.f, 1.f, 1.f);
+    gStyle->SetPalette(n + 1, colors.data());
+    gStyle->SetNumberContours(n + 1);
+  };
+
+  auto rankL1 = ranksFor(h2L1);
+  auto rankL2 = ranksFor(h2L2);
+  auto rankL3 = ranksFor(h2L3);
+  TH2D* h2L1c  = colorCopy(h2L1,  rankL1, "h2L1c");
+  TH2D* h2L1fc = colorCopy(h2L1f, rankL1, "h2L1fc");
+  TH2D* h2L2c  = colorCopy(h2L2,  rankL2, "h2L2c");
+  TH2D* h2L2fc = colorCopy(h2L2f, rankL2, "h2L2fc");
+  TH2D* h2L3c  = colorCopy(h2L3,  rankL3, "h2L3c");
+  TH2D* h2L3fc = colorCopy(h2L3f, rankL3, "h2L3fc");
 
   TCanvas *c1 = new TCanvas("c1", "c1", 1200, 800);
   gStyle->SetOptStat(0);
   c1->Divide(2, 1);
   c1->cd(1);
-  h2L1->Draw("textcol");
+  blueToYellow(static_cast<int>(std::lround(h2L1c->GetMaximum() - 1.5)));
+  h2L1c->Draw("col");
+  h2L1->SetMarkerColor(kBlack);
+  h2L1->Draw("text same");
   c1->cd(2);
-  h2L1f->Draw("col");
+  gPad->SetLeftMargin(0.14);
+  gPad->SetBottomMargin(0.14);
+  h2L1fc->Draw("col");
+  for (const auto& L : labsL1) {
+    auto* t = new TLatex(L.z, L.phi, Form("%u", L.id));
+    t->SetTextAlign(22);   // centered on that point
+    t->SetTextFont(42);
+    t->SetTextSize(0.02);
+    t->Draw();
+  }
   c1->SaveAs("h2L1.pdf");
 
   c1->Clear();
   c1->Divide(2, 1);
   c1->cd(1);
-  h2L2->Draw("textcol");
+  blueToYellow(static_cast<int>(std::lround(h2L2c->GetMaximum() - 1.5)));
+  h2L2c->Draw("col");
+  h2L2->SetMarkerColor(kBlack);
+  h2L2->Draw("text same");
   c1->cd(2);
-  h2L2f->Draw("col");
+  gPad->SetLeftMargin(0.14);
+  gPad->SetBottomMargin(0.14);
+  h2L2fc->Draw("col");
+  for (const auto& L : labsL2) {
+    auto* t = new TLatex(L.z, L.phi, Form("%u", L.id));
+    t->SetTextAlign(22);   // centered on that point
+    t->SetTextFont(42);
+    t->SetTextSize(0.02);
+    t->Draw();
+  }
   c1->SaveAs("h2L2.pdf");
 
   c1->Clear();
   c1->Divide(2, 1);
   c1->cd(1);
-  h2L3->Draw("textcol");
+  blueToYellow(static_cast<int>(std::lround(h2L3c->GetMaximum() - 1.5)));
+  h2L3c->Draw("col");
+  h2L3->SetMarkerColor(kBlack);
+  h2L3->Draw("text same");
   c1->cd(2);
-  h2L3f->Draw("col");
+  gPad->SetLeftMargin(0.14);
+  gPad->SetBottomMargin(0.14);
+  h2L3fc->Draw("col");
+  for (const auto& L : labsL3) {
+    auto* t = new TLatex(L.z, L.phi, Form("%u", L.id));
+    t->SetTextAlign(22);   // centered on that point
+    t->SetTextFont(42);
+    t->SetTextSize(0.014);
+    t->Draw();
+  }
   c1->SaveAs("h2L3.pdf");
 }
 
