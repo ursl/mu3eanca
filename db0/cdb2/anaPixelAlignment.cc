@@ -29,6 +29,7 @@
 
 
 #include "Mu3eConditions.hh"
+#include "Mu3eCalFactory.hh"
 #include "calPixelAlignment.hh"
 #include "calCablingMap.hh"
 
@@ -47,7 +48,13 @@ mu3ePlotUtils gpu;
 //
 // ----------------------------------------------------------------------
 
-void plotPositions(calPixelAlignment *pPA);
+// tag_pixelalignment_mcrealisticv8.1=2026V0_iov_1 -> pixelalignment_mcrealisticv8.1=2026V0_iov_1
+string prefixFromHash(string hash) {
+  if (hash.compare(0, 4, "tag_") == 0) hash.erase(0, 4);
+  return hash;
+}
+
+void plotPositions(calPixelAlignment *pPA, string prefix);
 
 // ----------------------------------------------------------------------
 int main(int argc, char *argv[]) {
@@ -56,13 +63,37 @@ int main(int argc, char *argv[]) {
   string filename("anaPixelAlignment.root");
   string gt("datav8.1=2026V0");
   string db("/Users/ursl/data/mu3e/test-cdb");
+  string payloadFile("");
   int verbose(0);
   int runnumber(1);
   for (int i = 0; i < argc; i++) {
     if (!strcmp(argv[i], "-db"))    {db = argv[++i];}  
     if (!strcmp(argv[i], "-g"))     {gt = argv[++i];}
+    if (!strcmp(argv[i], "-p"))     {payloadFile = argv[++i];}
     if (!strcmp(argv[i], "-r"))     {runnumber = atoi(argv[++i]);}
     if (!strcmp(argv[i], "-v"))     {verbose = 1;}
+  }
+
+  // -- a payload file is read on its own; the GT and pixel-quality lookup are skipped
+  if (!payloadFile.empty()) {
+    string::size_type slash = payloadFile.find_last_of('/');
+    string pdir = (slash == string::npos) ? string("./") : payloadFile.substr(0, slash + 1);
+    string hash = (slash == string::npos) ? payloadFile : payloadFile.substr(slash + 1);
+    cout << "Reading payload " << payloadFile << endl;
+    Mu3eCalFactory::instance()->setVerbosity(verbose);
+    calAbs *c = Mu3eCalFactory::instance()->createClassFromFile(hash, pdir);
+    calPixelAlignment *pPA = dynamic_cast<calPixelAlignment*>(c);
+    if (!pPA) {
+      cout << "ERROR: " << payloadFile << " is not a pixelalignment payload" << endl;
+      return 1;
+    }
+    if (pPA->getError().compare(0, 6, "Error:") == 0) {
+      cout << pPA->getError() << endl;
+      return 1;
+    }
+    pPA->setVerbosity(verbose);
+    plotPositions(pPA, prefixFromHash(hash));
+    return 0;
   }
 
   cdbAbs *pDB(0);
@@ -123,13 +154,13 @@ int main(int argc, char *argv[]) {
   }
 
 
-  plotPositions(pPA);
+  plotPositions(pPA, prefixFromHash(pPA->getHash()));
 
 
 }
 
 // ----------------------------------------------------------------------
-void plotPositions(calPixelAlignment *pPA) {
+void plotPositions(calPixelAlignment *pPA, string prefix) {
   TH2D *h2L1  = new TH2D("h2L1",  "L1 positions (specbook natural language addressing)", 6, 1., 6.+1., 8, 1, 8+1);
   TH2D *h2L1f = new TH2D("h2L1f", "L1 positions ", 6, -63., 63., 200, -3.15, 3.15);
   TH2D *h2L2  = new TH2D("h2L2",  "L2 positions (specbook natural language addressing)", 6, 1., 6.+1., 10, 1, 10+1);
@@ -358,7 +389,7 @@ void plotPositions(calPixelAlignment *pPA) {
     t->SetTextSize(0.02);
     t->Draw();
   }
-  c1->SaveAs("h2L1.pdf");
+  c1->SaveAs((prefix + "_h2L1.pdf").c_str());
 
   c1->Clear();
   c1->Divide(2, 1);
@@ -378,7 +409,7 @@ void plotPositions(calPixelAlignment *pPA) {
     t->SetTextSize(0.02);
     t->Draw();
   }
-  c1->SaveAs("h2L2.pdf");
+  c1->SaveAs((prefix + "_h2L2.pdf").c_str());
 
   c1->Clear();
   c1->Divide(2, 1);
@@ -398,6 +429,6 @@ void plotPositions(calPixelAlignment *pPA) {
     t->SetTextSize(0.014);
     t->Draw();
   }
-  c1->SaveAs("h2L3.pdf");
+  c1->SaveAs((prefix + "_h2L3.pdf").c_str());
 }
 
