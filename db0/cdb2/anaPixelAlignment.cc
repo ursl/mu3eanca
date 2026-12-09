@@ -344,6 +344,8 @@ void plotPositions(calPixelAlignment *pPA, string prefix) {
     h->SetMaximum(n + 1.5);
     return h;
   };
+
+  // -------------------------------------------------------------------  
   // n ladder colors, blue to yellow. The overlap level is white, appended
   // after the gradient so it is not blended with yellow.
   auto blueToYellow = [](int n) {
@@ -389,6 +391,14 @@ void plotPositions(calPixelAlignment *pPA, string prefix) {
     t->SetTextSize(0.02);
     t->Draw();
   }
+
+  TLatex *sideBanner = new TLatex();
+  sideBanner->SetTextAngle(90.);
+  sideBanner->SetTextSize(0.03);
+  sideBanner->SetTextColor(kBlack);
+  sideBanner->SetTextFont(42);
+
+  sideBanner->DrawLatexNDC(0.95, 0.2, prefix.c_str());
   c1->SaveAs((prefix + "_h2L1.pdf").c_str());
 
   c1->Clear();
@@ -409,6 +419,7 @@ void plotPositions(calPixelAlignment *pPA, string prefix) {
     t->SetTextSize(0.02);
     t->Draw();
   }
+  sideBanner->DrawLatexNDC(0.95, 0.2, prefix.c_str());
   c1->SaveAs((prefix + "_h2L2.pdf").c_str());
 
   c1->Clear();
@@ -429,6 +440,7 @@ void plotPositions(calPixelAlignment *pPA, string prefix) {
     t->SetTextSize(0.014);
     t->Draw();
   }
+  sideBanner->DrawLatexNDC(0.95, 0.2, prefix.c_str());
   c1->SaveAs((prefix + "_h2L3.pdf").c_str());
 }
 
