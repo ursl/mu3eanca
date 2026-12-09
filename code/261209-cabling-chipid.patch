@@ -1,0 +1,411 @@
+# cabling-chipid.patch
+# Apply from /Users/ursl/mu3e/software on a clean checkout:
+#   patch -p1 < mu3e/cabling-chipid.patch
+#
+# These changes are already in the mu3e, mu3eUtil, and minalyzer working trees.
+
+diff --git a/mu3e/mu3eSim/sort/mu3eSort.cpp b/mu3e/mu3eSim/sort/mu3eSort.cpp
+index 98d91d99a..f5289b2a6 100644
+--- a/mu3e/mu3eSim/sort/mu3eSort.cpp
++++ b/mu3e/mu3eSim/sort/mu3eSort.cpp
+@@ -5,6 +5,7 @@
+ #include "Mu3eTileSorter.h"
+ 
+ #include "mu3e/tools/cdb.h"
++#include "mu3e/cdb/calCablingMap.hh"
+ #include "mu3e/cdb/calPixelQualityLM.hh"
+ #include "mu3e/cdb/calTileQuality.hh"
+ #include "mu3e/cdb/calPixelTimeCalibration.hh"
+@@ -15,6 +16,8 @@
+ #include <mu3e/tools/RootFile.h>
+ #include <mu3e/tools/chip_functions.h>
+ 
++#include <iostream>
++
+ struct {
+     int64_t n_err_odb_sensorId = 0;
+ } static stat;
+@@ -70,10 +73,18 @@ uint64_t runPixelTimeCalibration(
+     return static_cast<uint64_t>(corrected);
+ }
+ 
++// Sensor id lives in bits 61-48 of a PHIT word. Column, row and time stay as read.
++uint64_t phit_with_chip(uint64_t value, uint32_t chip) {
++    value &= ~(uint64_t{0x3FFF} << 48);
++    value |= (uint64_t{chip} & 0x3FFF) << 48;
++    return value;
++}
++
+ void midas_to_ttree(const std::string& input) {
+     mu3e::data_mid_t data_mid(input);
+     auto& mf = data_mid.mf;
+ 
++    calCablingMap* midCabling = mu3e::cdbCal<calCablingMap>("cablingmap_");
+     calPixelQualityLM* midPixelQuality = mu3e::cdbCal<calPixelQualityLM>("pixelqualitylm_");
+     calPixelTimeCalibration* midPixelTimeCalib = mu3e::cdbCal<calPixelTimeCalibration>("pixeltimecalibration_");
+     calTileQuality* midTileQuality = mu3e::cdbCal<calTileQuality>("tilequality_");
+@@ -178,6 +189,13 @@ void midas_to_ttree(const std::string& input) {
+             uint64_t ts = phit.ts(header.frameId);
+ 
+             auto& sensor = data_mid.run.sensors[hitId.sensorId.value()];
++            auto& sid = hitId.sensorId;
++            std::cout << "sensor " << sid.value()
++                << ": station = " << sid.station
++                << ", layer = " << sid.layer
++                << ", ladder = " << sid.ladder
++                << ", chip = " << sid.chip << "\n";
++
+             if(mu3e::conf.odb.mode > 0 && !sensor.feb) {
+                 if(stat.n_err_odb_sensorId++ == 0) {
+                     MU3E_ERROR("no ODB entry for sensorId = %04X\n", sensor.globalId);
+@@ -189,6 +207,15 @@ void midas_to_ttree(const std::string& input) {
+             int ckdivend2 = sensor.dacs["ckdivend2"];
+             int totbin = phit.tot(ckdivend, ckdivend2);
+ 
++            // ODB above is keyed by the id written in mid.lz4. The tree stores the geometry id.
++            uint32_t chip = hitId.sensorId.value();
++            if(midCabling != nullptr) {
++                int mapped = midCabling->getPixelGlobalChipID(chip);
++                if(mapped >= 0) chip = static_cast<uint32_t>(mapped);
++            }
++            mu3e::id::sensor geoSensor(chip);
++            mu3e::id::sensor::hit geoHit(geoSensor, hitId.col, hitId.row);
++
+             if(midPixelQuality != nullptr
+             && calPixelQualityLM::Good != midPixelQuality->getLinkStatus(hitId.sensorId.value(), hitId.linkId())
+             ) {
+@@ -200,9 +227,9 @@ void midas_to_ttree(const std::string& input) {
+ 
+             // Pixel timing calibration constants
+             siVars.n++;
+-            siVars.phit.push_back(phit.value);
++            siVars.phit.push_back(phit_with_chip(phit.value, geoSensor.value()));
+ 
+-            siVars.pixelId.push_back(hitId.value());
++            siVars.pixelId.push_back(geoHit.value());
+             uint64_t ts_corr = ts;
+             if(midPixelTimeCalib != nullptr) {
+                 ts_corr = runPixelTimeCalibration(midPixelTimeCalib, hitId, totbin, ts);
+diff --git a/mu3e/modules/mu3eUtil/cdb/src/Mu3eCalFactory.cc b/mu3e/modules/mu3eUtil/cdb/src/Mu3eCalFactory.cc
+index 42dd123..3b73a19 100644
+--- a/mu3e/modules/mu3eUtil/cdb/src/Mu3eCalFactory.cc
++++ b/mu3e/modules/mu3eUtil/cdb/src/Mu3eCalFactory.cc
+@@ -7,6 +7,7 @@
+ #include "calFibreAlignment.hh"
+ #include "calFibreQuality.hh"
+ #include "calMppcAlignment.hh"
++#include "calCablingMap.hh"
+ #include "calPixelAlignment.hh"
+ #include "calPixelEfficiency.hh"
+ #include "calPixelMask.hh"
+@@ -92,6 +93,8 @@ calAbs* Mu3eCalFactory::createClassWithDB(string name, string tag, cdbAbs *db) {
+     a = new calFibreQuality(db, tag);
+   } else if (name.find("mppcalignment_") != string::npos)  {
+     a = new calMppcAlignment(db, tag);
++  } else if (name.find("cablingmap_") != string::npos) {
++    a = new calCablingMap(db, tag);
+   } else if (name.find("pixelalignment_") != string::npos) {
+     a = new calPixelAlignment(db, tag);
+   } else if (name.find("pixelqualitylm_") != string::npos)  {
+@@ -142,6 +145,8 @@ calAbs* Mu3eCalFactory::createClassFromFile(string hash, string dir) {
+     a = new calFibreQuality();
+   } else if (hash.find("mppcalignment_") != string::npos)  {
+     a = new calMppcAlignment();
++  } else if (hash.find("cablingmap_") != string::npos) {
++    a = new calCablingMap();
+   } else if (hash.find("pixelalignment_") != string::npos) {
+     a = new calPixelAlignment();
+   } else if (hash.find("pixelqualitylm_") != string::npos)  {
+diff --git a/mu3e/modules/mu3eUtil/cdb/src/Mu3eConditions.cc b/mu3e/modules/mu3eUtil/cdb/src/Mu3eConditions.cc
+index 05f2671..ccda469 100644
+--- a/mu3e/modules/mu3eUtil/cdb/src/Mu3eConditions.cc
++++ b/mu3e/modules/mu3eUtil/cdb/src/Mu3eConditions.cc
+@@ -79,6 +79,9 @@ Mu3eConditions::Mu3eConditions(std::string gt, cdbAbs *db) : fDB(db), fGT(gt) {
+   cal = createClass("mppcalignment_");
+   if (cal) cal->setVerbosity(verbose);
+ 
++  cal = createClass("cablingmap_");
++  if (cal) cal->setVerbosity(verbose);
++
+   cal = createClass("pixelalignment_");
+   if (cal) cal->setVerbosity(verbose);
+   cal = createClass("pixelefficiency_");
+diff --git a/mu3e/modules/mu3eUtil/cdb/src/calCablingMap.hh b/mu3e/modules/mu3eUtil/cdb/src/calCablingMap.hh
+new file mode 100644
+index 0000000..9bde460
+--- /dev/null
++++ b/mu3e/modules/mu3eUtil/cdb/src/calCablingMap.hh
+@@ -0,0 +1,43 @@
++#ifndef CALCABLINGMAP_h
++#define CALCABLINGMAP_h
++
++#include "calAbs.hh"
++
++#include <map>
++#include <string>
++
++// ----------------------------------------------------------------------
++// Online ASIC id (as stored in mid.lz4) to geometry chip id.
++// Ids absent from the payload are unchanged.
++// ----------------------------------------------------------------------
++class calCablingMap : public calAbs {
++public:
++
++  calCablingMap() = default;
++  calCablingMap(cdbAbs *db);
++  calCablingMap(cdbAbs *db, std::string tag);
++  ~calCablingMap();
++
++  std::string getName() override {return fCablingMapTag;}
++  void        calculate(std::string hash) override;
++
++  std::string makeBLOB() override;
++  std::string makeBLOB(const std::map<unsigned int, std::vector<double>>&) override;
++  void printBLOB(std::string, int verbosity = 1) override;
++  std::string printBLOBString(std::string blob, int verbosity = 1) override;
++
++  // Translate the chip id stored in a mid.lz4 hit to the geometry chip id.
++  int getPixelGlobalChipID(unsigned int asicid) const;
++
++  std::string getSchema() override {return fSchema;}
++  size_t      getPayloadSize() const override {return fMap.size();}
++
++private:
++  std::string fCablingMapTag{"cablingmap_"};
++  std::string fSchema{"ui_asic,ui_global"};
++
++  // online asic id -> geometry chip id
++  std::map<unsigned int, unsigned int> fMap;
++};
++
++#endif
+diff --git a/mu3e/modules/mu3eUtil/cdb/src/calCablingMap.cc b/mu3e/modules/mu3eUtil/cdb/src/calCablingMap.cc
+new file mode 100644
+index 0000000..6e768f9
+--- /dev/null
++++ b/mu3e/modules/mu3eUtil/cdb/src/calCablingMap.cc
+@@ -0,0 +1,105 @@
++#include "calCablingMap.hh"
++
++#include "cdbUtil.hh"
++
++#include <iostream>
++#include <sstream>
++
++using namespace std;
++
++// ----------------------------------------------------------------------
++calCablingMap::calCablingMap(cdbAbs *db) : calAbs(db) {
++}
++
++
++// ----------------------------------------------------------------------
++calCablingMap::calCablingMap(cdbAbs *db, string tag) : calAbs(db, tag) {
++  cout << "calCablingMap created and registered with tag ->" << fTag << "<-" << endl;
++}
++
++
++// ----------------------------------------------------------------------
++calCablingMap::~calCablingMap() {
++  cout << "this is the end of calCablingMap with tag ->" << fTag << "<-" << endl;
++}
++
++
++// ----------------------------------------------------------------------
++void calCablingMap::calculate(string hash) {
++  if (fVerbose > 0) cout << "calCablingMap::calculate() with "
++       << "fHash ->" << hash << "<-" << endl;
++  fMap.clear();
++  string spl = fTagIOVPayloadMap[hash].fBLOB;
++
++  vector<char> buffer(spl.begin(), spl.end());
++  vector<char>::iterator ibuffer = buffer.begin();
++
++  unsigned int header = blob2UnsignedInt(getData(ibuffer));
++  if (fVerbose > 0) cout << "calCablingMap header: " << hex << header << dec << endl;
++
++  while (ibuffer != buffer.end()) {
++    unsigned int asic = blob2UnsignedInt(getData(ibuffer));
++    unsigned int global = blob2UnsignedInt(getData(ibuffer));
++    fMap.insert(make_pair(asic, global));
++  }
++}
++
++
++// ----------------------------------------------------------------------
++int calCablingMap::getPixelGlobalChipID(unsigned int asicid) const {
++  auto it = fMap.find(asicid);
++  if (it == fMap.end()) return static_cast<int>(asicid);
++  return static_cast<int>(it->second);
++}
++
++
++// ----------------------------------------------------------------------
++void calCablingMap::printBLOB(string sblob, int verbosity) {
++  cout << printBLOBString(sblob, verbosity) << endl;
++}
++
++
++// ----------------------------------------------------------------------
++string calCablingMap::printBLOBString(string sblob, int verbosity) {
++  stringstream ss;
++
++  vector<char> buffer(sblob.begin(), sblob.end());
++  vector<char>::iterator ibuffer = buffer.begin();
++
++  unsigned int header = blob2UnsignedInt(getData(ibuffer));
++  ss << "calCablingMap::printBLOB(string," << verbosity << ")" << endl;
++  ss << "   header: " << hex << header << dec << endl;
++  if (0xdeadface != header) {
++    ss << "XXXXX ERRROR in calCablingMap::printBLOB> header is wrong. Something is really messed up!" << endl;
++  }
++
++  int n = 0;
++  while (ibuffer != buffer.end()) {
++    ++n;
++    unsigned int asic = blob2UnsignedInt(getData(ibuffer));
++    unsigned int global = blob2UnsignedInt(getData(ibuffer));
++    if (verbosity > 0) ss << "   asic -> global = " << asic << " -> " << global << endl;
++  }
++  if (0 == verbosity) ss << "calCablingMap with " << n << " entries" << endl;
++  return ss.str();
++}
++
++
++// ----------------------------------------------------------------------
++string calCablingMap::makeBLOB() {
++  stringstream s;
++  unsigned int header(0xdeadface);
++  s << dumpArray(uint2Blob(header));
++
++  for (auto it : fMap) {
++    s << dumpArray(uint2Blob(it.first));
++    s << dumpArray(uint2Blob(it.second));
++  }
++  return s.str();
++}
++
++
++// ----------------------------------------------------------------------
++string calCablingMap::makeBLOB(const map<unsigned int, vector<double>>&) {
++  return makeBLOB();
++}
+diff --git a/minalyzer/analyzer/AnaTrirec.cpp b/minalyzer/analyzer/AnaTrirec.cpp
+index 9022120..0a39cca 100644
+--- a/minalyzer/analyzer/AnaTrirec.cpp
++++ b/minalyzer/analyzer/AnaTrirec.cpp
+@@ -368,9 +368,10 @@ TAFlowEvent* AnaTrirec::AnalyzeFlowEvent(TARunInfo* runinfo, TAFlags* flags, TAF
+ 
+             si->hits.reserve(hits.size());
+             for(auto& hit : hits) {
+-                mu3e::online::phit_t phit = {hit.hitdata};
++                const uint32_t chip = pixelGlobalChipId(hit.chipid());
++                mu3e::online::phit_t phit = {hitdataWithChip(hit.hitdata, chip)};
+                 si->add(phit, gpuSelectedInput_ ? frame_id : 0);
+-                pixelIDs.push_back(hit.pixelid());
++                pixelIDs.push_back(pixelidWithChip(hit.pixelid(), chip));
+                 phit_copy.push_back(hit.hitdata);
+             }
+ 
+@@ -533,11 +534,19 @@ TAFlowEvent* AnaTrirec::AnalyzeFlowEvent(TARunInfo* runinfo, TAFlags* flags, TAF
+                         // hits in the track.
+                         //
+                         { // block to limit scope of variables and delimit this functionality
+-                            // I need to know the FEB for a SiDet::Hit, but the febForHit function works on pixelhit instances.
+-                            // It ignores the column, row and timing however so we just put the chipid bits in the correct place.
+-                            // This should be a library function in case I mess this up.
+-                            const auto febForSiDetHit = [](const SiDet::Hit& siDetHit) {
+-                                return febForHit(static_cast<uint64_t>(siDetHit.sensor.id.value()) << 48);
++                            // FEB numbering follows the online chip id. The SiDet hit carries the
++                            // geometry id, so go back to the raw mid.lz4 word.
++                            const auto febForSiDetHit = [&](const SiDet::Hit& siDetHit) {
++                                auto found = std::find(pixelIDs.begin(), pixelIDs.end(), siDetHit.id.value());
++                                if(found == pixelIDs.end() && siDetHit.cluster) {
++                                    for(auto* origHit : siDetHit.cluster->hits) {
++                                        found = std::find(pixelIDs.begin(), pixelIDs.end(), origHit->id.value());
++                                        if(found != pixelIDs.end()) break;
++                                    }
++                                }
++                                if(found == pixelIDs.end()) return 999u;
++                                const auto index = static_cast<size_t>(std::distance(pixelIDs.begin(), found));
++                                return febForHit(pixelhit_extended(phit_copy[index]));
+                             };
+ 
+                             const unsigned thisHitFEBNumber = febForSiDetHit(*iHit);
+diff --git a/minalyzer/analyzer/hits.cpp b/minalyzer/analyzer/hits.cpp
+index 2340b1a..3691fa9 100644
+--- a/minalyzer/analyzer/hits.cpp
++++ b/minalyzer/analyzer/hits.cpp
+@@ -1,5 +1,27 @@
+ #include "hits.h"
+ 
++#include "mu3e/cdb/Mu3eConditions.hh"
++#include "mu3e/cdb/calCablingMap.hh"
++#include "mu3e/tools/cdb.h"
++
++uint32_t pixelGlobalChipId(uint32_t asicid) {
++    Mu3eConditions* conds = Mu3eConditions::instance();
++    if(!conds->useCDB()) return asicid;
++
++    // The calibration object refreshes its payload on setRunNumber.
++    static calCablingMap* cal = nullptr;
++    static bool resolved = false;
++    if(!resolved) {
++        cal = mu3e::cdbCal<calCablingMap>("cablingmap_");
++        resolved = true;
++    }
++    if(cal == nullptr) return asicid;
++
++    int mapped = cal->getPixelGlobalChipID(asicid);
++    if(mapped < 0) return asicid;
++    return static_cast<uint32_t>(mapped);
++}
++
+ unsigned febForHit(const pixelhit_extended& hit) {
+     constexpr unsigned errorValue = 999;
+     unsigned result = 999;
+diff --git a/minalyzer/analyzer/hits.h b/minalyzer/analyzer/hits.h
+index ebac0f1..660c054 100644
+--- a/minalyzer/analyzer/hits.h
++++ b/minalyzer/analyzer/hits.h
+@@ -4,6 +4,20 @@
+ #include <inttypes.h> // For PRIx64
+ #include <cstdio>
+ 
++// Geometry chip id for an ASIC id read from mid.lz4.
++// Without a cabling payload this is the identity.
++uint32_t pixelGlobalChipId(uint32_t asicid);
++
++inline uint64_t hitdataWithChip(uint64_t hitdata, uint32_t chip) {
++    hitdata &= ~(uint64_t{0x3FFF} << 48);
++    hitdata |= (uint64_t{chip} & 0x3FFF) << 48;
++    return hitdata;
++}
++
++inline uint32_t pixelidWithChip(uint32_t pixelid, uint32_t chip) {
++    return (pixelid & 0xFFFFu) | ((chip & 0x3FFFu) << 16);
++}
++
+ struct pixelhit {
+     pixelhit(uint64_t h) noexcept:hitdata(h){};
+     uint64_t hitdata;
+@@ -15,12 +29,14 @@ struct pixelhit {
+     [[nodiscard]] uint8_t row() const {return (hitdata >> 32) & 0xFF;}
+     [[nodiscard]] uint8_t tot() const {return (hitdata >> 27) & 0x1F;}
+     [[nodiscard]] uint32_t time() const {return hitdata & 0x7FFFFFF;}
+-    // See SpecBook, section on pixel numbering and naming for the following conversions
+-    [[nodiscard]] uint8_t station() const {return chipid()/(0x1<<12);}
+-    [[nodiscard]] uint8_t layer() const {return (chipid()/(0x1<<10))%4+1;}
+-    [[nodiscard]] uint8_t phi() const { return (chipid()/(0x1<<5))%(1<<5)+1; }
++    // See SpecBook, section on pixel numbering and naming for the following conversions.
++    // chipid() stays the online id. Position uses the geometry id.
++    [[nodiscard]] uint32_t geometryChipId() const {return pixelGlobalChipId(chipid());}
++    [[nodiscard]] uint8_t station() const {return geometryChipId()/(0x1<<12);}
++    [[nodiscard]] uint8_t layer() const {return (geometryChipId()/(0x1<<10))%4+1;}
++    [[nodiscard]] uint8_t phi() const { return (geometryChipId()/(0x1<<5))%(1<<5)+1; }
+     [[nodiscard]] uint8_t z() const {
+-        uint8_t zt = chipid()%(1<<5);
++        uint8_t zt = geometryChipId()%(1<<5);
+         if(layer()==3 || layer()==4)
+             return zt - 6;
+         return zt;
