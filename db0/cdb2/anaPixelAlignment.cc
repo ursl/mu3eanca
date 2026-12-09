@@ -345,18 +345,23 @@ void plotPositions(calPixelAlignment *pPA, string prefix) {
     return h;
   };
 
-  // -------------------------------------------------------------------  
-  // n ladder colors, blue to yellow. The overlap level is white, appended
-  // after the gradient so it is not blended with yellow.
+  // n ladder colors. A straight blue-to-yellow blend keeps one hue and
+  // only fades toward gray, so the many L3 blues look the same. Hue runs
+  // blue -> cyan -> green -> yellow, and neighbors also differ in
+  // brightness. White stays the overlap level.
   auto blueToYellow = [](int n) {
     if (n < 1) n = 1;
-    Double_t stops[] = {0., 1.};
-    Double_t red[]   = {0., 1.};
-    Double_t green[] = {0., 1.};
-    Double_t blue[]  = {1., 0.};
-    int base = TColor::CreateGradientColorTable(2, stops, red, green, blue, n);
     vector<int> colors(n + 1);
-    for (int i = 0; i < n; ++i) colors[i] = base + i;
+    for (int i = 0; i < n; ++i) {
+      float t = (n == 1) ? 0.f : float(i) / float(n - 1);
+      float hue = 240.f - 180.f * t;
+      float sat = 0.78f + 0.17f * float(i % 2);
+      float val = 0.68f + 0.27f * t + 0.14f * float(i % 2);
+      if (val > 1.f) val = 1.f;
+      float r, g, b;
+      TColor::HSV2RGB(hue, sat, val, r, g, b);
+      colors[i] = TColor::GetColor(r, g, b);
+    }
     colors[n] = TColor::GetColor(1.f, 1.f, 1.f);
     gStyle->SetPalette(n + 1, colors.data());
     gStyle->SetNumberContours(n + 1);
