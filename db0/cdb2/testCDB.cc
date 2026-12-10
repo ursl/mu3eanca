@@ -21,6 +21,7 @@
 #include "calEventStuffV3.hh"
 
 #include "calPixelQualityLM.hh"
+#include "calPixelQualityLMV2.hh"
 #include "calPixelTimeCalibration.hh"
 #include "calPixelEfficiency.hh"
 
@@ -30,6 +31,8 @@
 #include "calFibreQuality.hh"
 
 #include "calPixelMask.hh"
+
+#include "cdbPayloadWriter.hh"
 
 using namespace std;
 
@@ -639,6 +642,41 @@ int main(int argc, char* argv[]) {
     ces->readPayloadFromFile(pl.fHash, ".");
     ces->calculate(pl.fHash);
     ces->printBLOB(ces->makeBLOB(), 1000);
+  } 
+  else if (28 == mode) {
+    cout << "Test pixel quality LMV2" << endl;
+    cdbPayloadWriter writer;
+    writer.writePixelQualityLMV2IdealInput("out-pixelqualitylmv2-ideal.csv", "ideal");
+    cout << "Pixel quality LMV2 ideal input written to out-pixelqualitylmv2-ideal.csv" << endl;
+
+    calPixelQualityLMV2 *cpq = new calPixelQualityLMV2();
+    cpq->readCsv("out-pixelqualitylmv2-ideal.csv");
+    //cpq->calculate("out-pixelqualitylmv2-ideal.csv");
+    cpq->printBLOB(cpq->makeBLOB(), 1000);
+    cout << "Payload written to CSV " << "out2-pixelqualitylmv2-ideal.csv" << endl;
+    cpq->writeCsv("out2-pixelqualitylmv2-ideal.csv");
+
+    // -- payload writing and re-rereading
+    string sblob = cpq->makeBLOB();
+    cpq->printBLOB(sblob, 1000);
+    payload pl;
+    pl.fHash = "tag_pixelqualitylmv2_datav8.XV0_iov_1";
+    pl.fComment = "pixel quality LMV2 ideal from CSV";
+    pl.fSchema = cpq->getSchema();
+    pl.fBLOB = sblob;
+    cout << "######################################################################" << endl;
+    cout << "### createPayload" << endl;
+    cout <<  pl.printString(false) << endl;
+    cpq->printBLOB(sblob, 1);
+    cout << "######################################################################" << endl;
+    cpq->writePayloadToFile(pl.fHash, ".", pl);
+    cout << "Payload written to " << pl.fHash << endl;
+    cout << "and now readback" << endl;
+
+    calPixelQualityLMV2 *cpq2 = new calPixelQualityLMV2();
+    cpq2->readPayloadFromFile(pl.fHash, ".");
+    cpq2->printBLOB(cpq2->makeBLOB(), 1000);
+    cout << "######################################################################" << endl;
   }
   return 0;
 }
