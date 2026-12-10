@@ -1,5 +1,6 @@
 #include "cdbUtil.hh"
 
+#include <iomanip>
 #include <iostream>
 #include <sstream>
 #include "calPixelQualityLMV2.hh"
@@ -151,19 +152,12 @@ void calPixelQualityLMV2::calculate(string hash) {
         a.mpixel.insert({ idx, static_cast<char>(iqual) });
       }
     }
-    // -- get number of link entries
+    // i_nlnk[,lvdserrrate]. Size 1 is the M rate; size 3 is A,B,C.
     int nlink = blob2Int(getData(ibuffer));
-    if (1 == nlink) {
-      a.lvdserrrateM = blob2Double(getData(ibuffer));
-      a.lvdserrrateA = 0.0;
-      a.lvdserrrateB = 0.0;
-      a.lvdserrrateC = 0.0;
-    } 
-    if (nlink > 1) {
-      a.lvdserrrateA = blob2Double(getData(ibuffer));
-      a.lvdserrrateB = blob2Double(getData(ibuffer));
-      a.lvdserrrateC = blob2Double(getData(ibuffer));
-      a.lvdserrrateM = blob2Double(getData(ibuffer));
+    a.lvdsErrorRate.clear();
+    a.lvdsErrorRate.reserve(nlink);
+    for (int i = 0; i < nlink; ++i) {
+      a.lvdsErrorRate.push_back(blob2Double(getData(ibuffer)));
     }
 
     a.overflowRatio = blob2Double(getData(ibuffer));
@@ -430,6 +424,19 @@ double calPixelQualityLMV2::getLVDSOverflowRate(unsigned int chipid) {
 
 
 // ----------------------------------------------------------------------
+double calPixelQualityLMV2::getLVDSErrorRate(unsigned int chipid, int ilink) {
+  if (fMapConstants.find(chipid) == fMapConstants.end()) {
+    return -1.; // -- chip not found
+  }
+  const vector<double>& r = fMapConstants[chipid].lvdsErrorRate;
+  // Size 1 is the M rate (ilink 3). A longer vector is A,B,C and, if present, M.
+  if (r.size() == 1) return ilink == 3 ? r[0] : -1.;
+  if (ilink >= 0 && ilink < static_cast<int>(r.size())) return r[ilink];
+  return -1.;
+}
+
+
+// ----------------------------------------------------------------------
 void calPixelQualityLMV2::printPixelQuality(unsigned int chipid, Status desiredStatus) {
   int cols = getNcolWithStatus(chipid, desiredStatus);
   int pixels = getNpixWithStatus(chipid, desiredStatus);
@@ -493,17 +500,17 @@ string calPixelQualityLMV2::printBLOBString(std::string sblob, int verbosity) {
         ss << "(suppressed) " << endl;
       }
     }
-    // -- get link error rate and overflow 
+    // -- get link error rate and overflow
     int nlnk = blob2Int(getData(ibuffer));
-    if (1 == nlnk) {
+    ss << "            LVDS error rate";
+    if (nlnk == 1) ss << " M:";
+    else if (nlnk == 3) ss << " A/B/C:";
+    else ss << ":";
+    for (int i = 0; i < nlnk; ++i) {
       double lvdserrrate = blob2Double(getData(ibuffer));
-      ss << "            linkM LVDS error rate: " << lvdserrrate << endl;
-    } else {
-      for (int i = 0; i < nlnk; ++i) {
-        double lvdserrrate = blob2Double(getData(ibuffer));
-        ss << "            link " << i << " LVDS error rate: " << lvdserrrate << endl;
-      }
+      ss << (i ? "/" : " ") << lvdserrrate;
     }
+    ss << endl;
     double overflowRatio = blob2Double(getData(ibuffer));
     ss << "            overflow ratio: " << overflowRatio << endl;
     // Same order as calculate(): link strings, then the DAC block.
@@ -569,17 +576,8 @@ string calPixelQualityLMV2::makeBLOB() {
       s << dumpArray(uint2Blob(iqual));
     }
 
-    // nlink 1 is the M rate alone. nlink > 1 is read back as the four A/B/C/M rates.
-    if (a.lvdserrrateA == 0. && a.lvdserrrateB == 0. && a.lvdserrrateC == 0.) {
-      s << dumpArray(int2Blob(1));
-      s << dumpArray(double2Blob(a.lvdserrrateM));
-    } else {
-      s << dumpArray(int2Blob(4));
-      s << dumpArray(double2Blob(a.lvdserrrateA));
-      s << dumpArray(double2Blob(a.lvdserrrateB));
-      s << dumpArray(double2Blob(a.lvdserrrateC));
-      s << dumpArray(double2Blob(a.lvdserrrateM));
-    }
+    s << dumpArray(int2Blob(static_cast<int>(a.lvdsErrorRate.size())));
+    for (double rate : a.lvdsErrorRate) s << dumpArray(double2Blob(rate));
     s << dumpArray(double2Blob(a.overflowRatio));
     s << dumpVector(string2Blob(a.linkMask));
     s << dumpVector(string2Blob(a.linkMatrix));
@@ -624,15 +622,13 @@ void calPixelQualityLMV2::readCsv(string filename) {
   for (unsigned int it = 0; it < vline.size(); ++it) {
     constants a;
     vector<string> tokens = split(vline[it], ',');
-    // -- chipID
+    // -- chipID, then i_link[ui_qual]
     a.id = stoi(tokens[0]);
-    a.ckdivend = stoi(tokens[1]);
-    a.ckdivend2 = stoi(tokens[2]);
-    int nLinkQual = stoi(tokens[3]);
+    int nLinkQual = stoi(tokens[1]);
     a.linkQual.clear();
-    for (int i = 0; i < nLinkQual; ++i) a.linkQual.push_back(stoi(tokens[4 + i]));
+    for (int i = 0; i < nLinkQual; ++i) a.linkQual.push_back(stoi(tokens[2 + i]));
     // -- initialize column map
-    int base = 4 + nLinkQual;
+    int base = 2 + nLinkQual;
     int ncol = stoi(tokens[base]);
     a.mcol.clear();
     for (int ipix = 0; ipix < ncol; ++ipix) {
@@ -649,6 +645,27 @@ void calPixelQualityLMV2::readCsv(string filename) {
       int iqual          = stoi(tokens[base + 2 + 2*ncol + ipix*3 + 2]);
       a.mpixel[icol*250 + irow] = static_cast<char>(iqual);
     }
+    // nlnk[,lvdserrrate], overflow, link strings, then the DAC block.
+    // ckdivend and ckdivend2 sit after timerend, as in the schema.
+    int k = base + 2 + 2*ncol + npix*3;
+    int nRate = stoi(tokens[k++]);
+    a.lvdsErrorRate.clear();
+    for (int i = 0; i < nRate; ++i) a.lvdsErrorRate.push_back(stod(tokens[k++]));
+    a.overflowRatio = stod(tokens[k++]);
+    a.linkMask = tokens[k++];
+    a.linkMatrix = tokens[k++];
+    auto dac = [&](uint32_t& v) { v = static_cast<uint32_t>(stoul(tokens[k++])); };
+    dac(a.VNTimerDel); dac(a.VPTimerDel); dac(a.VNDAC); dac(a.VPFoll); dac(a.VNComp); dac(a.VNHB);
+    dac(a.VPComp2); dac(a.VPPump); dac(a.VNLVDSDel); dac(a.VNLVDS);
+    dac(a.VNDcl); dac(a.VPDcl); dac(a.VNDelPreEmp); dac(a.VPDelPreEmp); dac(a.VNDelDcl); dac(a.VPDelDcl);
+    dac(a.VNDelDclMux); dac(a.VPDelDclMux);
+    dac(a.VNVCO); dac(a.VPVCO); dac(a.VNOutPix); dac(a.VPLoadPix); dac(a.VNBiasPix); dac(a.BLResDig);
+    dac(a.VNPix2); dac(a.VPDAC); dac(a.VPComp1); dac(a.VNDel);
+    dac(a.VNRegC); dac(a.VNFollPix); dac(a.VNFBPix); dac(a.VNPix); dac(a.ThRes); dac(a.BLResPix);
+    dac(a.BiasBlock_on); dac(a.Bandgap_on);
+    dac(a.SelFast); dac(a.timerend); dac(a.ckdivend); dac(a.ckdivend2);
+    dac(a.vcal); dac(a.BLPix); dac(a.ThPix); dac(a.ThHigh); dac(a.ThLow); dac(a.ThHigh2); dac(a.ThLow2);
+    dac(a.Baseline); dac(a.VDAC1); dac(a.ref_Vss);
     fMapConstants.insert(make_pair(a.id, a));
   }
 
@@ -660,23 +677,46 @@ void calPixelQualityLMV2::readCsv(string filename) {
 // ----------------------------------------------------------------------
 void calPixelQualityLMV2::writeCsv(string filename) {
   ofstream OUTS(filename);
-  OUTS << "#chipID,ckdivend,ckdivend2,nlink[,qual],ncol[,icol,iqual],npix[,icol,irow,iqual] NB: nlink 3 = A,B,C; nlink 1 = M. 0 = good, 1 = noisy, 2 = suspect, 3 = declared bad, 9 = turned off" << endl;
+  OUTS << setprecision(17);
+  OUTS << "#chipID,nlink[,qual],ncol[,icol,iqual],npix[,icol,irow,iqual]"
+       << ",nlink[,lvdserrrate],ovflratio,linkMask,linkMatrix"
+       << ",VNTimerDel,VPTimerDel,VNDAC,VPFoll,VNComp,VNHB,VPComp2,VPPump,VNLVDSDel,VNLVDS"
+       << ",VNDcl,VPDcl,VNDelPreEmp,VPDelPreEmp,VNDelDcl,VPDelDcl,VNDelDclMux,VPDelDclMux"
+       << ",VNVCO,VPVCO,VNOutPix,VPLoadPix,VNBiasPix,BLResDig,VNPix2,VPDAC,VPComp1,VNDel"
+       << ",VNRegC,VNFollPix,VNFBPix,VNPix,ThRes,BLResPix,BiasBlock_on,Bandgap_on"
+       << ",SelFast,timerend,ckdivend,ckdivend2"
+       << ",vcal,BLPix,ThPix,ThHigh,ThLow,ThHigh2,ThLow2,Baseline,VDAC1,ref_Vss"
+       << " NB: nlink 3 = A,B,C; nlink 1 = M. 0 = good, 1 = noisy, 2 = suspect, 3 = declared bad, 9 = turned off"
+       << endl;
 
- 
   for (auto it: fMapConstants) {
-    OUTS << it.first << "," << it.second.ckdivend << "," << it.second.ckdivend2 << ","
-         << it.second.linkQual.size();
-    for (int qual : it.second.linkQual) OUTS << "," << qual;
-    OUTS << ",";
-    OUTS << it.second.mcol.size();
-    for (auto itC: it.second.mcol) {
+    const constants& a = it.second;
+    OUTS << it.first << "," << a.linkQual.size();
+    for (int qual : a.linkQual) OUTS << "," << qual;
+    OUTS << "," << a.mcol.size();
+    for (auto itC: a.mcol) {
       OUTS << "," << itC.first;
       OUTS << "," << static_cast<int>(itC.second);
     }
-    OUTS << "," << it.second.mpixel.size();
-    for (auto itP: it.second.mpixel) {
+    OUTS << "," << a.mpixel.size();
+    for (auto itP: a.mpixel) {
       OUTS << "," << itP.first/250 << "," << itP.first%250 << "," << static_cast<int>(itP.second);
     }
+    OUTS << "," << a.lvdsErrorRate.size();
+    for (double rate : a.lvdsErrorRate) OUTS << "," << rate;
+    OUTS << "," << a.overflowRatio << "," << a.linkMask << "," << a.linkMatrix;
+    auto dac = [&](uint32_t v) { OUTS << "," << v; };
+    dac(a.VNTimerDel); dac(a.VPTimerDel); dac(a.VNDAC); dac(a.VPFoll); dac(a.VNComp); dac(a.VNHB);
+    dac(a.VPComp2); dac(a.VPPump); dac(a.VNLVDSDel); dac(a.VNLVDS);
+    dac(a.VNDcl); dac(a.VPDcl); dac(a.VNDelPreEmp); dac(a.VPDelPreEmp); dac(a.VNDelDcl); dac(a.VPDelDcl);
+    dac(a.VNDelDclMux); dac(a.VPDelDclMux);
+    dac(a.VNVCO); dac(a.VPVCO); dac(a.VNOutPix); dac(a.VPLoadPix); dac(a.VNBiasPix); dac(a.BLResDig);
+    dac(a.VNPix2); dac(a.VPDAC); dac(a.VPComp1); dac(a.VNDel);
+    dac(a.VNRegC); dac(a.VNFollPix); dac(a.VNFBPix); dac(a.VNPix); dac(a.ThRes); dac(a.BLResPix);
+    dac(a.BiasBlock_on); dac(a.Bandgap_on);
+    dac(a.SelFast); dac(a.timerend); dac(a.ckdivend); dac(a.ckdivend2);
+    dac(a.vcal); dac(a.BLPix); dac(a.ThPix); dac(a.ThHigh); dac(a.ThLow); dac(a.ThHigh2); dac(a.ThLow2);
+    dac(a.Baseline); dac(a.VDAC1); dac(a.ref_Vss);
     OUTS << endl;
   }
   OUTS.close();

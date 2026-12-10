@@ -232,6 +232,17 @@ int main(int argc, const char* argv[]) {
     writer.writePixelQualityLMIdealInput(filename, filter);
     return 0;
   }
+  if (mode == "pixelqualitylmv2-ideal") {
+    if (filename == "unset") {
+      cout << "Error: filename is unset" << endl;
+      cout << "Usage: cdbRunPayloadWriter -m pixelqualitylmv2-ideal -f filename [-t filterMode]" << endl;
+      return 0;
+    }
+    string filter = (tagname != "unset") ? tagname : string("ideal");
+    writer.writePixelQualityLMV2IdealInput(filename, filter);
+    return 0;
+  }
+
   if (mode == "fibrequality-ideal") {
     if (filename == "unset") {
       cout << "Error: filename is unset" << endl;

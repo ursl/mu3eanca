@@ -116,7 +116,7 @@ private:
     std::vector<int> linkQual; // PD: size() == 3: 0=A, 1=B, 2=C, size() = 1: 0=M
     std::map<int, char> mcol;
     std::map<int, char> mpixel;
-    double lvdserrrateA, lvdserrrateB, lvdserrrateC, lvdserrrateM;
+    std::vector<double> lvdsErrorRate;
     double overflowRatio;
     std::string linkMask, linkMatrix;
     uint32_t VNTimerDel, VPTimerDel, VNDAC, VPFoll, VNComp, VNHB, VPComp2, VPPump, VNLVDSDel, VNLVDS,

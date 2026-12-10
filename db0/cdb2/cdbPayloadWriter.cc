@@ -1577,8 +1577,58 @@ void cdbPayloadWriter::writePixelQualityLMIdealInput(string filename, std::strin
   
 };
 
-
 // ----------------------------------------------------------------------
+void cdbPayloadWriter::writePixelQualityLMV2IdealInput(string filename, std::string mode) {
+  cout << "   ->cdbWritePayload::writePixelQualityLMV2IdealInput> writing pixel chipIDs to file " << filename 
+      << " for mode " << mode
+       << endl;
+  
+  vector<unsigned int> vChipIDs;
+  fillChipIDs(vChipIDs, mode);
+
+  ofstream OUTS(filename);
+  OUTS << setprecision(17);
+  OUTS << "#chipID,nlink[,qual],ncol[,icol,iqual],npix[,icol,irow,iqual]"
+       << ",nlink[,lvdserrrate],ovflratio,linkMask,linkMatrix"
+       << ",VNTimerDel,VPTimerDel,VNDAC,VPFoll,VNComp,VNHB,VPComp2,VPPump,VNLVDSDel,VNLVDS"
+       << ",VNDcl,VPDcl,VNDelPreEmp,VPDelPreEmp,VNDelDcl,VPDelDcl,VNDelDclMux,VPDelDclMux"
+       << ",VNVCO,VPVCO,VNOutPix,VPLoadPix,VNBiasPix,BLResDig,VNPix2,VPDAC,VPComp1,VNDel"
+       << ",VNRegC,VNFollPix,VNFBPix,VNPix,ThRes,BLResPix,BiasBlock_on,Bandgap_on"
+       << ",SelFast,timerend,ckdivend,ckdivend2"
+       << ",vcal,BLPix,ThPix,ThHigh,ThLow,ThHigh2,ThLow2,Baseline,VDAC1,ref_Vss"
+       << " NB: nlink 3 = A,B,C; nlink 1 = M. 0 = good, 1 = noisy, 2 = suspect, 3 = declared bad, 9 = turned off"
+       << endl;
+
+  for (auto &id : vChipIDs) {
+    bool vtx = id < 2055;
+    OUTS << id << ",";
+    // Link qualities are all good. VTX has A,B,C; outer pixels have M.
+    if (vtx) OUTS << "3,0,0,0";
+    else     OUTS << "1,0";
+    // No bad columns and no bad pixels.
+    OUTS << ",0,0,";
+    // Zero LVDS error rate per link, zero overflow.
+    if (vtx) OUTS << "3,0,0,0,0,111,ABC";
+    else     OUTS << "1,0,0,1,M";
+    // Every DAC, including ckdivend and ckdivend2, is the perfect value 42.
+    for (const char* name : {
+        "VNTimerDel", "VPTimerDel", "VNDAC", "VPFoll", "VNComp", "VNHB", "VPComp2", "VPPump", "VNLVDSDel", "VNLVDS",
+        "VNDcl", "VPDcl", "VNDelPreEmp", "VPDelPreEmp", "VNDelDcl", "VPDelDcl", "VNDelDclMux", "VPDelDclMux",
+        "VNVCO", "VPVCO", "VNOutPix", "VPLoadPix", "VNBiasPix", "BLResDig", "VNPix2", "VPDAC", "VPComp1", "VNDel",
+        "VNRegC", "VNFollPix", "VNFBPix", "VNPix", "ThRes", "BLResPix", "BiasBlock_on", "Bandgap_on",
+        "SelFast", "timerend", "ckdivend", "ckdivend2",
+        "vcal", "BLPix", "ThPix", "ThHigh", "ThLow", "ThHigh2", "ThLow2", "Baseline", "VDAC1", "ref_Vss"
+      }) {
+      (void)name;
+      OUTS << ",42";
+    }
+    OUTS << endl;
+  }
+  OUTS.close();
+
+}
+
+  // ----------------------------------------------------------------------
 void cdbPayloadWriter::writeFibreQualityIdealInput(string filename, std::string mode) {
   cout << "   ->cdbWritePayload::writeFibreQualityIdealInput> writing fibre IDs to file " << filename 
       << " for mode " << mode

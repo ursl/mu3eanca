@@ -52,6 +52,7 @@ public:
 
   void writePixelQualityLMPayloads(std::string payloaddir, std::string gt, std::string filename, std::string annotation, int iov);
   void writePixelQualityLMIdealInput(std::string filename, std::string mode = "all");
+  void writePixelQualityLMV2IdealInput(std::string filename, std::string mode = "all");
 
   void writeTileQualityPayloads(std::string payloaddir, std::string gt, std::string filename, std::string annotation, int iov);
   void writeTileQualityIdealInput(std::string filename, std::string mode = "all");
