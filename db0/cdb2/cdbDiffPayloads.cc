@@ -4,7 +4,6 @@
 #include <cstdio>
 
 #include "calAbs.hh"
-#include "calPixelQualityLM.hh"
 #include "Mu3eCalFactory.hh"
 
 using namespace std;
