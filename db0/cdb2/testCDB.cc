@@ -675,7 +675,13 @@ int main(int argc, char* argv[]) {
 
     calPixelQualityLMV2 *cpq2 = new calPixelQualityLMV2();
     cpq2->readPayloadFromFile(pl.fHash, ".");
-    cpq2->printBLOB(cpq2->makeBLOB(), 1000);
+    payload pl2;
+    pl2.fHash = "tag_pixelqualitylmv2_datav8.XV0_iov_2";
+    pl2.fComment = "pixel quality LMV2 ideal from CSV, second payload";
+    pl2.fSchema = cpq2->getSchema();
+    pl2.fBLOB = sblob;
+    cpq2->writePayloadToFile(pl2.fHash, ".", pl2);
+    cout << "Payload written to " << pl2.fHash << endl;
     cout << "######################################################################" << endl;
   }
   return 0;
