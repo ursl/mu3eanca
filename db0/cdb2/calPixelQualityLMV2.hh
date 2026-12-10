@@ -30,9 +30,7 @@ public:
   void        calculate(std::string hash) override;
 
   std::string makeBLOB() override;
-  // -- these are identical to the code in calPixelQuality (but this does not derive from that)
-  std::string makeBLOB(const std::map<unsigned int, std::vector<double>>&) override;
-  void printBLOB(std::string s, int verbosity = 1) override;
+  void        printBLOB(std::string s, int verbosity = 1) override;
   std::string printBLOBString(std::string blob, int verbosity = 1) override;
 
   void readCsv(std::string filename); 

@@ -600,44 +600,6 @@ string calPixelQualityLMV2::makeBLOB() {
   return s.str();
 }
 
-
-// ----------------------------------------------------------------------
-string calPixelQualityLMV2::makeBLOB(const map<unsigned int, vector<double>>& m) {
-  stringstream s;
-  unsigned int header(0xdeadface);
-  s << dumpArray(uint2Blob(header));
-
-  // -- format of m
-  // chipID => ckdivend,ckdivend2,linkA,linkB,linkC,linkM,ncol[,icol,iqual],npix[,icol,irow,iqual]
-  for (auto it: m) {
-    s << dumpArray(uint2Blob(it.first));
-    // -- ckdivend and ckdivend2
-    s << dumpArray(uint2Blob(31));
-    s << dumpArray(uint2Blob(31));
-    // -- link words (dummy for now)
-    s << dumpArray(uint2Blob(0));
-    s << dumpArray(uint2Blob(0));
-    s << dumpArray(uint2Blob(0));
-    s << dumpArray(uint2Blob(0));
-    int npix = it.second.size()/3;
-    s << dumpArray(int2Blob(npix));
-    for (int ipix = 0; ipix < npix; ++ipix) {
-      int idx   = ipix*3;
-      int icol  = static_cast<int>(it.second[idx]);
-      idx       = ipix*3 + 1;
-      int irow  = static_cast<int>(it.second[idx]);
-      idx       = ipix*3 + 2;
-      int iqual = static_cast<int>(it.second[idx]);
-
-      s << dumpArray(int2Blob(icol));
-      s << dumpArray(int2Blob(irow));
-      s << dumpArray(int2Blob(iqual));
-    }
-  }
-  return s.str();
-}
-
-
 // ----------------------------------------------------------------------
 void calPixelQualityLMV2::readCsv(string filename) {
   // cout << "calPixelQualityLM::readCsv> reset fMapConstants" << endl;
