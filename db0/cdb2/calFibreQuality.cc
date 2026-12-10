@@ -152,12 +152,6 @@ string calFibreQuality::makeBLOB() {
 
 
 // ----------------------------------------------------------------------
-string calFibreQuality::makeBLOB(const std::map<unsigned int, std::vector<double>>&) {
-  return makeBLOB();
-}
-
-
-// ----------------------------------------------------------------------
 void calFibreQuality::printBLOB(string blob, int verbosity) {
   cout << printBLOBString(blob, verbosity) << endl;
 }

@@ -407,13 +407,6 @@ string calEventStuffV3::makeBLOB() {
 }
 
 
-// ----------------------------------------------------------------------
-string calEventStuffV3::makeBLOB(const std::map<unsigned int, std::vector<double>>&) {
-  // EventStuff does not support map-based BLOB creation; use current constants
-  return makeBLOB();
-}
-
-
 namespace {
 
 const string kMidasSuffix = ".mid.lz4.json";

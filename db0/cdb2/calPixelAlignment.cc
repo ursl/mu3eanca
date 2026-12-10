@@ -175,41 +175,6 @@ string calPixelAlignment::makeBLOB() {
 
 
 // ----------------------------------------------------------------------
-string calPixelAlignment::makeBLOB(const map<unsigned int, vector<double>>& m) {
-  stringstream s;
-  unsigned int header(0xdeadface);
-  s << dumpArray(uint2Blob(header));
-
-  // -- format of m
-  // chipID => vx,vy,vz,rowx,rowy,rowz,colx,coly,colz,nrow,ncol,width,length,thickness,pixelSize
-  for (auto it: m) {
-    s << dumpArray(uint2Blob(it.first));
-    // -- vx,vy,vz
-    s << dumpArray(double2Blob(it.second[0]));
-    s << dumpArray(double2Blob(it.second[1]));
-    s << dumpArray(double2Blob(it.second[2]));
-    // -- rowx,rowy,rowz
-    s << dumpArray(double2Blob(it.second[3]));
-    s << dumpArray(double2Blob(it.second[4]));
-    s << dumpArray(double2Blob(it.second[5]));
-    // -- colx,coly,colz
-    s << dumpArray(double2Blob(it.second[6]));
-    s << dumpArray(double2Blob(it.second[7]));
-    s << dumpArray(double2Blob(it.second[8]));
-    // -- nrow,ncol
-    s << dumpArray(int2Blob(static_cast<int>(it.second[9])));
-    s << dumpArray(int2Blob(static_cast<int>(it.second[10])));
-    // -- width,length,thickness,pixelSize
-    s << dumpArray(double2Blob(it.second[11]));
-    s << dumpArray(double2Blob(it.second[12]));
-    s << dumpArray(double2Blob(it.second[13]));
-    s << dumpArray(double2Blob(it.second[14]));
-  }
-  return s.str();
-}
-
-
-// ----------------------------------------------------------------------
 string calPixelAlignment::readCsv(string filename) {
   string spl("");
   ifstream INS(filename);

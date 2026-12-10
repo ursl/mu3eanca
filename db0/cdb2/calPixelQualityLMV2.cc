@@ -8,7 +8,6 @@
 #include "Mu3eConditions.hh"
 
 
-
 using namespace std;
 
 // ----------------------------------------------------------------------
@@ -597,10 +596,6 @@ string calPixelQualityLMV2::makeBLOB() {
 }
 
 
-std::string calPixelQualityLMV2::makeBLOB(const std::map<unsigned int, std::vector<double>>&) {
-  return "";
-}
-
 // ----------------------------------------------------------------------
 void calPixelQualityLMV2::readCsv(string filename) {
   // cout << "calPixelQualityLM::readCsv> reset fMapConstants" << endl;
@@ -736,4 +731,3 @@ calPixelQualityLMV2::Status calPixelQualityLMV2::getLinkStatus(unsigned int chip
   if (qual < 0) return Status::ChipNotFound;
   return static_cast<Status>(qual);
 }
-

@@ -70,12 +70,6 @@ string calPixelEfficiency::makeBLOB() {
 
 
 // ----------------------------------------------------------------------
-string calPixelEfficiency::makeBLOB(const std::map<unsigned int, std::vector<double>>&) {
-  return makeBLOB();
-}
-
-
-// ----------------------------------------------------------------------
 void calPixelEfficiency::printBLOB(string s, int verbosity) {
   cout << printBLOBString(s, verbosity) << endl;
 }

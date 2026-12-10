@@ -97,10 +97,6 @@ void calPixelMask::printBLOB(string s, int verbosity) {
   cout << printBLOBString(s, verbosity) << endl;
 }
 
-// ----------------------------------------------------------------------
-string calPixelMask::makeBLOB(const std::map<unsigned int, std::vector<double>>&) {
-  return "nada";
-}
 
 // ----------------------------------------------------------------------
 string calPixelMask::printBLOBString(string sblob, int verbosity) {

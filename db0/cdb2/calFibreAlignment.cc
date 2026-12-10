@@ -153,33 +153,6 @@ string calFibreAlignment::makeBLOB() {
 
 
 // ----------------------------------------------------------------------
-string calFibreAlignment::makeBLOB(const map<unsigned int, vector<double>>& m) {
-  stringstream s;
-  unsigned int header(0xdeadface);
-  s << dumpArray(uint2Blob(header));
-
-  // -- format of m
-  // chipID => cx,cy,cz,fx,fy,fz,round,square,diameter
-  for (auto it: m) {
-    s << dumpArray(uint2Blob(it.first));
-    // -- cx,cy,cz
-    s << dumpArray(double2Blob(it.second[0]));
-    s << dumpArray(double2Blob(it.second[1]));
-    s << dumpArray(double2Blob(it.second[2]));
-    // -- fx,fy,fz
-    s << dumpArray(double2Blob(it.second[3]));
-    s << dumpArray(double2Blob(it.second[4]));
-    s << dumpArray(double2Blob(it.second[5]));
-    // -- rest
-    s << dumpArray(int2Blob(static_cast<int>(it.second[6])));
-    s << dumpArray(int2Blob(static_cast<int>(it.second[7])));
-    s << dumpArray(double2Blob(it.second[8]));
-  }
-  return s.str();
-}
-
-
-// ----------------------------------------------------------------------
 string calFibreAlignment::readCsv(string filename) {
   string spl("");
   ifstream INS(filename);

@@ -152,13 +152,6 @@ string calEventStuffV2::makeBLOB() {
 
 
 // ----------------------------------------------------------------------
-string calEventStuffV2::makeBLOB(const std::map<unsigned int, std::vector<double>>&) {
-  // EventStuff does not support map-based BLOB creation; use current constants
-  return makeBLOB();
-}
-
-
-// ----------------------------------------------------------------------
 string calEventStuffV2::readJSON(string filename) {
   string spl("");
   ifstream INS(filename);

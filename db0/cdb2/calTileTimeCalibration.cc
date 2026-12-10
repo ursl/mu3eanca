@@ -87,8 +87,6 @@ double calTileTimeCalibration::getTimeWalkCorrectionNS(uint32_t id, double energ
 }
 
 
-
-
 // ----------------------------------------------------------------------
 void calTileTimeCalibration::calculate(string hash) {
   if (fVerbose > 0) cout << "calTileTimeCalibration::calculate() with "  << "fHash ->" << hash << "<-";
@@ -158,12 +156,6 @@ string calTileTimeCalibration::makeBLOB() {
   }
   if (fVerbose > 0) cout << "calTileTimeCalibration::makeBLOB> made BLOB with " << fMapConstants.size() << " channels" << endl;
   return s.str();
-}
-
-
-// ----------------------------------------------------------------------
-string calTileTimeCalibration::makeBLOB(const std::map<unsigned int, std::vector<double>>&) {
-  return makeBLOB();
 }
 
 
@@ -394,5 +386,4 @@ void calTileTimeCalibration::writeJSON(string filename) {
   ONS.close();
   cout << "calTileTimeCalibration::writeJSON> wrote " << filename << endl;
 }
-
 

@@ -30,8 +30,6 @@ public:
 
   // -- BLOB creation from fMapConstants. This is base-class dependent and hence needs to be overridden.
   virtual std::string makeBLOB() = 0;
-  // -- BLOB creation from a vector<double>. This is base-class dependent and hence needs to be overridden.
-  virtual std::string makeBLOB(const std::map<unsigned int, std::vector<double>>&) = 0;
 
   // -- print the payload. This is base-class dependent and hence needs to be overridden.
   virtual void printBLOB(std::string, int verbosity = 1) = 0;

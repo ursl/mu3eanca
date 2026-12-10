@@ -222,12 +222,6 @@ string calCablingMap::makeBLOB() {
 
 
 // ----------------------------------------------------------------------
-string calCablingMap::makeBLOB(const std::map<unsigned int, std::vector<double>>&) {
-  return makeBLOB();
-}
-
-
-// ----------------------------------------------------------------------
 void calCablingMap::readJson(string filename) {
   ifstream INS(filename);
   if (!INS.is_open()) {

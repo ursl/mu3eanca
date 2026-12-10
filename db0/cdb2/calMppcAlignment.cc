@@ -149,31 +149,6 @@ string calMppcAlignment::makeBLOB() {
 
 
 // ----------------------------------------------------------------------
-string calMppcAlignment::makeBLOB(const map<unsigned int, vector<double>>& m) {
-  stringstream s;
-  unsigned int header(0xdeadface);
-  s << dumpArray(uint2Blob(header));
-
-  // -- format of m
-  // mppc => vx,vy,vz,colx,coly,colz,ncol
-  for (auto it: m) {
-    s << dumpArray(uint2Blob(it.first));
-    // -- vx,vy,vz
-    s << dumpArray(double2Blob(it.second[0]));
-    s << dumpArray(double2Blob(it.second[1]));
-    s << dumpArray(double2Blob(it.second[2]));
-    // -- colx,coly,colz
-    s << dumpArray(double2Blob(it.second[3]));
-    s << dumpArray(double2Blob(it.second[4]));
-    s << dumpArray(double2Blob(it.second[5]));
-    // -- ncol
-    s << dumpArray(int2Blob(static_cast<int>(it.second[6])));
-  }
-  return s.str();
-}
-
-
-// ----------------------------------------------------------------------
 string calMppcAlignment::readCsv(string filename) {
   string spl("");
   ifstream INS(filename);

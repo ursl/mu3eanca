@@ -145,31 +145,6 @@ string calTileAlignment::makeBLOB() {
 
 
 // ----------------------------------------------------------------------
-string calTileAlignment::makeBLOB(const map<unsigned int, vector<double>>& m) {
-  stringstream s;
-  unsigned int header(0xdeadface);
-  s << dumpArray(uint2Blob(header));
-
-  // -- format of m
-  // id => sensor,posx,posy,posz,dirx,diry,dirz
-  for (auto it: m) {
-    // -- id and sensor
-    s << dumpArray(uint2Blob(it.first));
-    s << dumpArray(int2Blob(static_cast<int>(it.second[0])));
-    // -- posx,posy,posz
-    s << dumpArray(double2Blob(it.second[1]));
-    s << dumpArray(double2Blob(it.second[2]));
-    s << dumpArray(double2Blob(it.second[3]));
-    // -- dirx,diry,dirz
-    s << dumpArray(double2Blob(it.second[4]));
-    s << dumpArray(double2Blob(it.second[5]));
-    s << dumpArray(double2Blob(it.second[6]));
-  }
-  return s.str();
-}
-
-
-// ----------------------------------------------------------------------
 string calTileAlignment::readCsv(string filename) {
   string spl("");
   ifstream INS(filename);

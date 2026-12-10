@@ -133,12 +133,6 @@ string calPixelCablingMap::makeBLOB() {
 
 
 // ----------------------------------------------------------------------
-string calPixelCablingMap::makeBLOB(const std::map<unsigned int, std::vector<double>>&) {
-  return makeBLOB();
-}
-
-
-// ----------------------------------------------------------------------
 string calPixelCablingMap::readJson(string filename) {
   string spl("");
   ifstream INS(filename);

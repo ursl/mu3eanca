@@ -136,12 +136,6 @@ string calPixelTimeCalibration::makeBLOB() {
 
 
 // ----------------------------------------------------------------------
-string calPixelTimeCalibration::makeBLOB(const std::map<unsigned int, std::vector<double>>&) {
-  return makeBLOB();
-}
-
-
-// ----------------------------------------------------------------------
 void calPixelTimeCalibration::readTxtFile(string filename) {
 
   FILE *cf = fopen(filename.c_str(), "r");
@@ -236,4 +230,3 @@ double calPixelTimeCalibration::getSigma(int ichip, int isector, int itotbin) co
 double calPixelTimeCalibration::getSigmaErr(int ichip, int isector, int itotbin) const {
   return getConstants(ichip, isector, itotbin).sigmaerr;
 }
-

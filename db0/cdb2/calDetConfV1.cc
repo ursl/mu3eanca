@@ -111,29 +111,6 @@ string calDetConfV1::makeBLOB() {
 
 
 // ----------------------------------------------------------------------
-string calDetConfV1::makeBLOB(const map<unsigned int, vector<double>>& m) {
-  stringstream s;
-  unsigned int header(0xdeadface);
-  s << dumpArray(uint2Blob(header));
-
-  // -- format of m
-  // 0 => target.(shape,thickness1,thickness2,length,radius,offsetX,offsetY,offsetZ),magnet.fieldStrength
-  for (auto it: m) {
-    s << dumpArray(int2Blob(static_cast<int>(it.second[0])));
-    s << dumpArray(double2Blob(it.second[1]));
-    s << dumpArray(double2Blob(it.second[2]));
-    s << dumpArray(double2Blob(it.second[3]));
-    s << dumpArray(double2Blob(it.second[4]));
-    s << dumpArray(double2Blob(it.second[5]));
-    s << dumpArray(double2Blob(it.second[6]));
-    s << dumpArray(double2Blob(it.second[7]));
-    s << dumpArray(double2Blob(it.second[8]));
-  }
-  return s.str();
-}
-
-
-// ----------------------------------------------------------------------
 string calDetConfV1::readJSON(string filename) {
   string spl("");
   ifstream INS(filename);
