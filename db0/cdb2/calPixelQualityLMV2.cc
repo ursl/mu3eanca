@@ -458,7 +458,7 @@ string calPixelQualityLMV2::printBLOBString(std::string sblob, int verbosity) {
   std::vector<char>::iterator ibuffer = buffer.begin();
 
   unsigned int header = blob2UnsignedInt(getData(ibuffer));
-  ss << "calPixelQuality::printBLOB(string)" << endl;
+  ss << "calPixelQualityLMV2::printBLOB(string)" << endl;
   ss << "   header: " << hex << header << dec << endl;
 
   while (ibuffer != buffer.end()) {
@@ -476,7 +476,7 @@ string calPixelQualityLMV2::printBLOBString(std::string sblob, int verbosity) {
     // -- get number of column entries
     int ncol = blob2Int(getData(ibuffer));
     if (ncol > 0) { 
-      ss << "            column status " << ncol << " (col/qual): ";
+      ss << "     column status " << ncol << " (col/qual): ";
       for (int i = 0; i < ncol; ++i) {
         int icol           = blob2Int(getData(ibuffer));
         unsigned int iqual = blob2UnsignedInt(getData(ibuffer));
@@ -487,7 +487,7 @@ string calPixelQualityLMV2::printBLOBString(std::string sblob, int verbosity) {
     // -- get number of pixel entries
     int npix = blob2Int(getData(ibuffer));
     if (npix > 0) { 
-      ss << "            defective pixels " << npix << " (col/row/qual): " ;
+      ss << "     defective pixels " << npix << " (col/row/qual): " ;
       if (verbosity > 0) {
         for (int i = 0; i < npix; ++i) {
           int icol           = blob2Int(getData(ibuffer));
@@ -495,14 +495,13 @@ string calPixelQualityLMV2::printBLOBString(std::string sblob, int verbosity) {
           unsigned int iqual = blob2UnsignedInt(getData(ibuffer));
           ss << icol << "/" << irow << "/" << iqual << (i < npix-1? ", ":"");
         }
-        ss << endl;
       } else {
-        ss << "(suppressed) " << endl;
+        ss << "(suppressed) ";
       }
     }
     // -- get link error rate and overflow
     int nlnk = blob2Int(getData(ibuffer));
-    ss << "            LVDS error rate";
+    ss << "     LVDS error rate: ";
     if (nlnk == 1) ss << " M:";
     else if (nlnk == 3) ss << " A/B/C:";
     else ss << ":";
@@ -510,21 +509,14 @@ string calPixelQualityLMV2::printBLOBString(std::string sblob, int verbosity) {
       double lvdserrrate = blob2Double(getData(ibuffer));
       ss << (i ? "/" : " ") << lvdserrrate;
     }
-    ss << endl;
     double overflowRatio = blob2Double(getData(ibuffer));
-    ss << "            overflow ratio: " << overflowRatio << endl;
+    ss << "  overflow ratio: " << overflowRatio;
     // Same order as calculate(): link strings, then the DAC block.
-    getStringData(ibuffer);
-    getStringData(ibuffer);
-    auto showDac = [&](const string& name, unsigned int value) {
-      for (const char* s : {"VNDcl", "VNLVDS", "VNLVDSDel", "VNOutPix", "VPDAC", "VPDcl", "VPTimerDel", "ThLow"}) {
-        if (name == s) {
-          ss << "            " << name << ": " << value << endl;
-          return;
-        }
-      }
-    };
-    for (const char* name : {
+    string linkMask = getStringData(ibuffer);
+    string linkMatrix = getStringData(ibuffer);
+    ss << " link mask: " << linkMask << ", link matrix: " << linkMatrix << endl;
+    ss << "     DACs: ";
+    for (const string& name : vector<string>{
         "VNTimerDel", "VPTimerDel", "VNDAC", "VPFoll", "VNComp", "VNHB", "VPComp2", "VPPump", "VNLVDSDel", "VNLVDS",
         "VNDcl", "VPDcl", "VNDelPreEmp", "VPDelPreEmp", "VNDelDcl", "VPDelDcl", "VNDelDclMux", "VPDelDclMux",
         "VNVCO", "VPVCO", "VNOutPix", "VPLoadPix", "VNBiasPix", "BLResDig", "VNPix2", "VPDAC", "VPComp1", "VNDel",
@@ -532,8 +524,14 @@ string calPixelQualityLMV2::printBLOBString(std::string sblob, int verbosity) {
         "SelFast", "timerend", "ckdivend", "ckdivend2",
         "vcal", "BLPix", "ThPix", "ThHigh", "ThLow", "ThHigh2", "ThLow2", "Baseline", "VDAC1", "ref_Vss"
       }) {
-      showDac(name, blob2UnsignedInt(getData(ibuffer)));
+      unsigned int value = blob2UnsignedInt(getData(ibuffer));
+      for (const string& s : vector<string>{"ckdivend", "ckdivend2", "VNDcl", "VNLVDS", 
+        "VNLVDSDel", "VNOutPix", "VPDAC", "VPDcl", "VPTimerDel", 
+        "ThLow", "ThHigh", "BLPix"}) {
+        if (name == s) ss << name << ": " << value << ", ";
+      }
     }
+    ss << endl;
   }
   return ss.str();
 }
@@ -596,6 +594,11 @@ string calPixelQualityLMV2::makeBLOB() {
     u(a.Baseline); u(a.VDAC1); u(a.ref_Vss);
   }
   return s.str();
+}
+
+
+std::string calPixelQualityLMV2::makeBLOB(const std::map<unsigned int, std::vector<double>>&) {
+  return "";
 }
 
 // ----------------------------------------------------------------------
