@@ -13,6 +13,7 @@
 #include "calPixelEfficiency.hh"
 #include "calPixelMask.hh"
 #include "calPixelQualityLM.hh"
+#include "calPixelQualityLMV2.hh"
 #include "calPixelTimeCalibration.hh"
 #include "calTileAlignment.hh"
 #include "calTileTimeCalibration.hh"
@@ -104,6 +105,8 @@ calAbs* Mu3eCalFactory::createClassWithDB(string name, string tag, cdbAbs *db) {
     a = new calPixelAlignment(db, tag);
   } else if (name.find("pixelqualitylm_") != string::npos)  {
     a = new calPixelQualityLM(db, tag);
+  } else if (name.find("pixelqualitylmv2_") != string::npos)  {
+    a = new calPixelQualityLMV2(db, tag);
   } else if (name.find("pixelefficiency_") != string::npos)  {
     a = new calPixelEfficiency(db, tag);
   } else if (name.find("pixelmask_") != string::npos)  {
@@ -159,6 +162,8 @@ calAbs* Mu3eCalFactory::createClassFromFile(string hash, string dir) {
     a = new calPixelAlignment();
   } else if (hash.find("pixelqualitylm_") != string::npos)  {
     a = new calPixelQualityLM();
+  } else if (hash.find("pixelqualitylmv2_") != string::npos)  {
+    a = new calPixelQualityLMV2();
   } else if (hash.find("pixeltimecalibration_") != string::npos)  {
     a = new calPixelTimeCalibration();
   } else if (hash.find("pixelefficiency_") != string::npos)  {

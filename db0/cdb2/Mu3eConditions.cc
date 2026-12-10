@@ -93,6 +93,8 @@ Mu3eConditions::Mu3eConditions(std::string gt, cdbAbs *db) : fDB(db), fGT(gt) {
   if (cal) cal->setVerbosity(verbose);
   cal = createClass("pixelqualitylm_");
   if (cal) cal->setVerbosity(verbose);
+  cal = createClass("pixelqualitylmv2_");
+  if (cal) cal->setVerbosity(verbose);
   cal = createClass("pixeltimecalibration_");
   if (cal) cal->setVerbosity(verbose);
 
