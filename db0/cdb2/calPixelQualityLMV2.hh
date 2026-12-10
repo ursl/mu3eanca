@@ -2,6 +2,7 @@
 #define CALPIXELQUALITYLMV2_h
 
 #include "calAbs.hh"
+#include "calPixelQualityStatus.hh"
 
 #include <map>
 #include <string>
@@ -16,7 +17,7 @@ class calPixelMask;
 // - link matrix and link mask
 // - all BIASDACS, VDACS, and a few CONFDACS
 // ----------------------------------------------------------------------
-class calPixelQualityLMV2 : public calAbs {
+class calPixelQualityLMV2 : public calAbs, public calPixelQualityStatus {
 public:
   calPixelQualityLMV2() = default;
   calPixelQualityLMV2(cdbAbs *db);
@@ -37,20 +38,6 @@ public:
   void readCsv(std::string filename); 
   void writeCsv(std::string filename);
 
-  // -- Updates in implementation required as well!
-  enum Status {
-    ChipNotFound = -1,
-    Good = 0,
-    Noisy = 1,
-    Suspect = 2,
-    DeclaredBad = 3,
-    LVDSErrorLink = 4,
-    LVDSErrorOtherLink = 5,
-    LVDSErrorTopBottomEdge = 6,
-    DeadChip = 7,
-    NoHits = 8,
-    Masked = 9
-  };
   static std::string statusToString(Status status);
   static std::string getStatusDocumentation();
 

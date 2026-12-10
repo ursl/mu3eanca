@@ -2,6 +2,7 @@
 #define CALPIXELQUALITYLM_h
 
 #include "calAbs.hh"
+#include "calPixelQualityStatus.hh"
 
 #include <string>
 #include <map>
@@ -11,7 +12,7 @@ class calPixelMask;
 // ----------------------------------------------------------------------
 // pixel quality class using 3+1 link words and maps for dead cols and pixels 
 // ----------------------------------------------------------------------
-class calPixelQualityLM : public calAbs {
+class calPixelQualityLM : public calAbs, public calPixelQualityStatus {
 public:
   calPixelQualityLM() = default;
   calPixelQualityLM(cdbAbs *db);
@@ -32,20 +33,6 @@ public:
   void readCsv(std::string filename); 
   void writeCsv(std::string filename);
 
-  // -- Updates in implementation required as well!
-  enum Status {
-    ChipNotFound = -1,
-    Good = 0,
-    Noisy = 1,
-    Suspect = 2,
-    DeclaredBad = 3,
-    LVDSErrorLink = 4,
-    LVDSErrorOtherLink = 5,
-    LVDSErrorTopBottomEdge = 6,
-    DeadChip = 7,
-    NoHits = 8,
-    Masked = 9
-  };
   static std::string statusToString(Status status);
   static std::string getStatusDocumentation();
 
