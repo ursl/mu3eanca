@@ -17,6 +17,15 @@ calPixelQualityLMV2::calPixelQualityLMV2(cdbAbs *db) : calAbs(db) {
 
 
 // ----------------------------------------------------------------------
+int calPixelQualityLMV2::linkQualAt(unsigned int chipid, int ilink) const {
+  const vector<int>& q = fMapConstants.at(chipid).linkQual;
+  if (q.size() == 3 && ilink >= 0 && ilink <= 2) return q[ilink];
+  if (q.size() == 1 && ilink == 3) return q[0];
+  return -1;
+}
+
+
+// ----------------------------------------------------------------------
 string calPixelQualityLMV2::statusToString(Status status) {
   // -- Update this when adding new Status values
   switch (status) {
@@ -113,13 +122,13 @@ void calPixelQualityLMV2::calculate(string hash) {
   while (ibuffer != buffer.end()) {
     constants a;
     a.id = blob2UnsignedInt(getData(ibuffer));
-    a.ckdivend = blob2UnsignedInt(getData(ibuffer));
-    a.ckdivend2 = blob2UnsignedInt(getData(ibuffer));
 
-    a.linkA = blob2UnsignedInt(getData(ibuffer));
-    a.linkB = blob2UnsignedInt(getData(ibuffer));
-    a.linkC = blob2UnsignedInt(getData(ibuffer));
-    a.linkM = blob2UnsignedInt(getData(ibuffer));
+    // i_link[ui_qual]: 3 entries are A,B,C; 1 entry is M
+    int nLinkQual = blob2Int(getData(ibuffer));
+    a.linkQual.clear();
+    for (int i = 0; i < nLinkQual; ++i) {
+      a.linkQual.push_back(static_cast<int>(blob2UnsignedInt(getData(ibuffer))));
+    }
 
     // -- get number of column entries
     ncol = blob2Int(getData(ibuffer));
@@ -154,8 +163,69 @@ void calPixelQualityLMV2::calculate(string hash) {
       a.lvdserrrateA = blob2Double(getData(ibuffer));
       a.lvdserrrateB = blob2Double(getData(ibuffer));
       a.lvdserrrateC = blob2Double(getData(ibuffer));
-      a.lvdserrrateM = 0.0;
+      a.lvdserrrateM = blob2Double(getData(ibuffer));
     }
+
+    a.overflowRatio = blob2Double(getData(ibuffer));
+    // -- get link mask
+    a.linkMask = getStringData(ibuffer);
+    // -- get link matrix
+    a.linkMatrix = getStringData(ibuffer);
+
+    // -- Now all BIASDACS, VDACS, and CONFDACS
+    a.VNTimerDel = blob2UnsignedInt(getData(ibuffer));
+    a.VPTimerDel = blob2UnsignedInt(getData(ibuffer));
+    a.VNDAC = blob2UnsignedInt(getData(ibuffer));
+    a.VPFoll = blob2UnsignedInt(getData(ibuffer));
+    a.VNComp = blob2UnsignedInt(getData(ibuffer));
+    a.VNHB = blob2UnsignedInt(getData(ibuffer));
+    a.VPComp2 = blob2UnsignedInt(getData(ibuffer));
+    a.VPPump = blob2UnsignedInt(getData(ibuffer));
+    a.VNLVDSDel = blob2UnsignedInt(getData(ibuffer));
+    a.VNLVDS = blob2UnsignedInt(getData(ibuffer));
+    a.VNDcl = blob2UnsignedInt(getData(ibuffer));
+    a.VPDcl = blob2UnsignedInt(getData(ibuffer));
+    a.VNDelPreEmp = blob2UnsignedInt(getData(ibuffer));
+    a.VPDelPreEmp = blob2UnsignedInt(getData(ibuffer));
+    a.VNDelDcl = blob2UnsignedInt(getData(ibuffer));
+    a.VPDelDcl = blob2UnsignedInt(getData(ibuffer));
+    a.VNDelDclMux = blob2UnsignedInt(getData(ibuffer));
+    a.VPDelDclMux = blob2UnsignedInt(getData(ibuffer));
+    a.VNVCO = blob2UnsignedInt(getData(ibuffer));
+    a.VPVCO = blob2UnsignedInt(getData(ibuffer));
+    a.VNOutPix = blob2UnsignedInt(getData(ibuffer));
+    a.VPLoadPix = blob2UnsignedInt(getData(ibuffer));
+    a.VNBiasPix = blob2UnsignedInt(getData(ibuffer));
+    a.BLResDig = blob2UnsignedInt(getData(ibuffer));
+    a.VNPix2 = blob2UnsignedInt(getData(ibuffer));
+    a.VPDAC = blob2UnsignedInt(getData(ibuffer));
+    a.VPComp1 = blob2UnsignedInt(getData(ibuffer));
+    a.VNDel = blob2UnsignedInt(getData(ibuffer));
+    a.VNRegC = blob2UnsignedInt(getData(ibuffer));
+    a.VNFollPix = blob2UnsignedInt(getData(ibuffer));
+    a.VNFBPix = blob2UnsignedInt(getData(ibuffer));
+    a.VNPix = blob2UnsignedInt(getData(ibuffer));
+    a.ThRes = blob2UnsignedInt(getData(ibuffer));
+    a.BLResPix = blob2UnsignedInt(getData(ibuffer));
+    a.BiasBlock_on = blob2UnsignedInt(getData(ibuffer));
+    a.Bandgap_on = blob2UnsignedInt(getData(ibuffer));
+
+    a.SelFast = blob2UnsignedInt(getData(ibuffer));
+    a.timerend = blob2UnsignedInt(getData(ibuffer));
+    a.ckdivend = blob2UnsignedInt(getData(ibuffer));
+    a.ckdivend2 = blob2UnsignedInt(getData(ibuffer));
+    a.vcal = blob2UnsignedInt(getData(ibuffer));
+    a.BLPix = blob2UnsignedInt(getData(ibuffer));
+    a.ThPix = blob2UnsignedInt(getData(ibuffer));
+    a.ThHigh = blob2UnsignedInt(getData(ibuffer));
+    a.ThLow = blob2UnsignedInt(getData(ibuffer));
+    a.ThHigh2 = blob2UnsignedInt(getData(ibuffer));
+    a.ThLow2 = blob2UnsignedInt(getData(ibuffer));
+    a.Baseline = blob2UnsignedInt(getData(ibuffer));
+    a.VDAC1 = blob2UnsignedInt(getData(ibuffer));
+    a.ref_Vss = blob2UnsignedInt(getData(ibuffer));
+
+    // -- insert
     fMapConstants.insert(make_pair(a.id, a));
   }
   if (fVerbose) cout << " inserted " << fMapConstants.size() << " constants" << endl;
@@ -212,28 +282,19 @@ int calPixelQualityLMV2::getNpixWithStatus(unsigned int chipid, Status status) {
     }
   }
 
-  // -- check link status
-  if (Status::Good == status) {
-    if (fMapConstants[chipid].linkA != 0) {
-      n += 250*89;
+  // -- check link status. A size-1 vector is the M link and covers the chip.
+  const vector<int>& linkQual = fMapConstants[chipid].linkQual;
+  const int linkCols[] = {89, 84, 83};
+  if (linkQual.size() == 3) {
+    for (int i = 0; i < 3; ++i) {
+      bool hit = (Status::Good == status) ? linkQual[i] != 0
+                                           : linkQual[i] == static_cast<int>(status);
+      if (hit) n += 250 * linkCols[i];
     }
-    if (fMapConstants[chipid].linkB != 0) {
-      n += 250*84;
-    }
-    if (fMapConstants[chipid].linkC != 0) {
-      n += 250*83;
-    }
-  } else {
-    const uint32_t ustatus = static_cast<uint32_t>(status);
-    if (fMapConstants[chipid].linkA == ustatus) {
-      n += 250*89;
-    }
-    if (fMapConstants[chipid].linkB == ustatus) {
-      n += 250*84;
-    }
-    if (fMapConstants[chipid].linkC == ustatus) {
-      n += 250*83;
-    }
+  } else if (linkQual.size() == 1) {
+    bool hit = (Status::Good == status) ? linkQual[0] != 0
+                                         : linkQual[0] == static_cast<int>(status);
+    if (hit) n += 250 * 256;
   }
 
 
@@ -276,14 +337,13 @@ int calPixelQualityLMV2::getNcolWithStatus(unsigned int chipid, Status status) {
 // ----------------------------------------------------------------------
 calPixelQualityLMV2::Status calPixelQualityLMV2::getStatus(unsigned int chipid, int icol, int irow) {
   // -- first check link status (any non-zero status, including dead links 7,8,9)
-  if (fMapConstants[chipid].linkA > 0 && icol >= 0 && icol <= 87) {
-    return static_cast<Status>(fMapConstants[chipid].linkA);
-  } 
-  if (fMapConstants[chipid].linkB > 0 && icol >= 88 && icol <= 171) {
-    return static_cast<Status>(fMapConstants[chipid].linkB);
-  }
-  if (fMapConstants[chipid].linkC > 0 && icol >= 172 && icol <= 255) {
-    return static_cast<Status>(fMapConstants[chipid].linkC);
+  const vector<int>& linkQual = fMapConstants[chipid].linkQual;
+  if (linkQual.size() == 3) {
+    if (linkQual[0] > 0 && icol >= 0 && icol <= 87) return static_cast<Status>(linkQual[0]);
+    if (linkQual[1] > 0 && icol >= 88 && icol <= 171) return static_cast<Status>(linkQual[1]);
+    if (linkQual[2] > 0 && icol >= 172 && icol <= 255) return static_cast<Status>(linkQual[2]);
+  } else if (linkQual.size() == 1 && linkQual[0] > 0) {
+    return static_cast<Status>(linkQual[0]);
   }
   // -- now check  column status
   if (fMapConstants[chipid].mcol.find(icol) != fMapConstants[chipid].mcol.end()) {
@@ -328,31 +388,9 @@ bool calPixelQualityLMV2::isLinkBad(unsigned int chipid, int ilink) {
   if (fMapConstants.find(chipid) == fMapConstants.end()) {
     return true; // -- chip not found
   }
-  bool result(false);
-  switch (ilink) {
-    case 0:
-      if (fMapConstants[chipid].linkA > 0) {
-        result = true;
-        break;
-      }
-      break;
-    case 1:
-      if (fMapConstants[chipid].linkB > 0) {
-        result = true;
-        break;
-      }
-      break;
-    case 2:
-      if (fMapConstants[chipid].linkC > 0) {
-        result = true;
-        break;
-      }
-      break;
-    default:
-      result = true; // -- should not happen
-      break;
-  }
-  return result;
+  int qual = linkQualAt(chipid, ilink);
+  if (qual < 0) return true;
+  return qual > 0;
 }
 
 
@@ -361,31 +399,8 @@ bool calPixelQualityLMV2::isLinkDead(unsigned int chipid, int ilink) {
   if (fMapConstants.find(chipid) == fMapConstants.end()) {
     return true; // -- chip not found
   }
-  switch (ilink) {
-    case 0:
-      if (fMapConstants[chipid].linkA == 7
-          || fMapConstants[chipid].linkA == 8 
-          || fMapConstants[chipid].linkA == 9) {
-        return true;
-      }
-      return false;
-    case 1:
-      if (fMapConstants[chipid].linkB == 7
-          || fMapConstants[chipid].linkB == 8 
-          || fMapConstants[chipid].linkB == 9) {
-        return true;
-      }
-      return false;
-    case 2:
-      if (fMapConstants[chipid].linkC == 7
-          || fMapConstants[chipid].linkC == 8 
-          || fMapConstants[chipid].linkC == 9) {
-        return true;
-      }
-      return false;
-    default:
-      return true; // -- should not happen
-  }
+  int qual = linkQualAt(chipid, ilink);
+  return qual < 0 || qual == 7 || qual == 8 || qual == 9;
 }
 
 
@@ -394,6 +409,7 @@ bool calPixelQualityLMV2::isChipDead(unsigned int chipid) {
   if (fMapConstants.find(chipid) == fMapConstants.end()) {
     return true; // -- chip not found
   }
+  if (fMapConstants[chipid].linkQual.size() == 1) return isLinkDead(chipid, 3);
   int cntDeadLinks(0); 
   for (int ilink = 0; ilink < 3; ++ilink) { 
     if (isLinkDead(chipid, ilink)) {
@@ -409,13 +425,7 @@ double calPixelQualityLMV2::getLVDSOverflowRate(unsigned int chipid) {
   if (fMapConstants.find(chipid) == fMapConstants.end()) {
     return -1.; // -- chip not found
   }
-  if (fMapConstants[chipid].linkM == 0) {
-    return .0; // -- no overflow
-  } else if (fMapConstants[chipid].linkM == 1) {
-    return 9.99e+99; // -- overflow larger than nhits
-  } else {
-    return 1./static_cast<double>(fMapConstants[chipid].linkM); // -- raw overflow rate
-  }
+  return fMapConstants[chipid].overflowRatio;
 }
 
 
@@ -447,16 +457,15 @@ string calPixelQualityLMV2::printBLOBString(std::string sblob, int verbosity) {
   while (ibuffer != buffer.end()) {
     // -- chipID
     unsigned int chipID = blob2UnsignedInt(getData(ibuffer));
-    // -- ckdivend and ckdivend2
-    unsigned int ckdivend = blob2UnsignedInt(getData(ibuffer));
-    unsigned int ckdivend2 = blob2UnsignedInt(getData(ibuffer));
-    // -- get link words
-    unsigned int linkA = blob2UnsignedInt(getData(ibuffer));
-    unsigned int linkB = blob2UnsignedInt(getData(ibuffer));
-    unsigned int linkC = blob2UnsignedInt(getData(ibuffer));
-    unsigned int linkM = blob2UnsignedInt(getData(ibuffer));
-    ss << "   chipID: " << chipID << " ckdivend/ckdivend2: " << ckdivend << "/" << ckdivend2;
-    ss << " link status A/B/C/M: " << linkA  << "/" << linkB << "/" << linkC  << "/" << linkM << endl;
+    // -- i_link[ui_qual]
+    int nLinkQual = blob2Int(getData(ibuffer));
+    ss << "   chipID: " << chipID << " link status";
+    ss << (nLinkQual == 1 ? " M:" : " A/B/C:");
+    for (int i = 0; i < nLinkQual; ++i) {
+      unsigned int qual = blob2UnsignedInt(getData(ibuffer));
+      ss << (i ? "/" : " ") << qual;
+    }
+    ss << endl;
     // -- get number of column entries
     int ncol = blob2Int(getData(ibuffer));
     if (ncol > 0) { 
@@ -484,6 +493,40 @@ string calPixelQualityLMV2::printBLOBString(std::string sblob, int verbosity) {
         ss << "(suppressed) " << endl;
       }
     }
+    // -- get link error rate and overflow 
+    int nlnk = blob2Int(getData(ibuffer));
+    if (1 == nlnk) {
+      double lvdserrrate = blob2Double(getData(ibuffer));
+      ss << "            linkM LVDS error rate: " << lvdserrrate << endl;
+    } else {
+      for (int i = 0; i < nlnk; ++i) {
+        double lvdserrrate = blob2Double(getData(ibuffer));
+        ss << "            link " << i << " LVDS error rate: " << lvdserrrate << endl;
+      }
+    }
+    double overflowRatio = blob2Double(getData(ibuffer));
+    ss << "            overflow ratio: " << overflowRatio << endl;
+    // Same order as calculate(): link strings, then the DAC block.
+    getStringData(ibuffer);
+    getStringData(ibuffer);
+    auto showDac = [&](const string& name, unsigned int value) {
+      for (const char* s : {"VNDcl", "VNLVDS", "VNLVDSDel", "VNOutPix", "VPDAC", "VPDcl", "VPTimerDel", "ThLow"}) {
+        if (name == s) {
+          ss << "            " << name << ": " << value << endl;
+          return;
+        }
+      }
+    };
+    for (const char* name : {
+        "VNTimerDel", "VPTimerDel", "VNDAC", "VPFoll", "VNComp", "VNHB", "VPComp2", "VPPump", "VNLVDSDel", "VNLVDS",
+        "VNDcl", "VPDcl", "VNDelPreEmp", "VPDelPreEmp", "VNDelDcl", "VPDelDcl", "VNDelDclMux", "VPDelDclMux",
+        "VNVCO", "VPVCO", "VNOutPix", "VPLoadPix", "VNBiasPix", "BLResDig", "VNPix2", "VPDAC", "VPComp1", "VNDel",
+        "VNRegC", "VNFollPix", "VNFBPix", "VNPix", "ThRes", "BLResPix", "BiasBlock_on", "Bandgap_on",
+        "SelFast", "timerend", "ckdivend", "ckdivend2",
+        "vcal", "BLPix", "ThPix", "ThHigh", "ThLow", "ThHigh2", "ThLow2", "Baseline", "VDAC1", "ref_Vss"
+      }) {
+      showDac(name, blob2UnsignedInt(getData(ibuffer)));
+    }
   }
   return ss.str();
 }
@@ -495,19 +538,13 @@ string calPixelQualityLMV2::makeBLOB() {
   unsigned int header(0xdeadface);
   s << dumpArray(uint2Blob(header));
 
-  // -- format of m
-  // chipID => [npix, n*(col, row, iqual)]
+  // chipID, links, columns, pixels, link rates, overflow, link strings, DACs
   for (auto it: fMapConstants) {
     s << dumpArray(uint2Blob(it.first));
     constants a = it.second;
 
-    s << dumpArray(uint2Blob(a.ckdivend)); // -- ckdivend
-    s << dumpArray(uint2Blob(a.ckdivend2)); // -- ckdivend2
-
-    s << dumpArray(uint2Blob(a.linkA)); // -- linkA
-    s << dumpArray(uint2Blob(a.linkB)); // -- linkB
-    s << dumpArray(uint2Blob(a.linkC)); // -- linkC
-    s << dumpArray(uint2Blob(a.linkM)); // -- linkM
+    s << dumpArray(int2Blob(static_cast<int>(a.linkQual.size())));
+    for (int qual : a.linkQual) s << dumpArray(uint2Blob(static_cast<unsigned int>(qual)));
 
     // -- get number of column entries
     int ncol = a.mcol.size();
@@ -532,6 +569,33 @@ string calPixelQualityLMV2::makeBLOB() {
       s << dumpArray(uint2Blob(iqual));
     }
 
+    // nlink 1 is the M rate alone. nlink > 1 is read back as the four A/B/C/M rates.
+    if (a.lvdserrrateA == 0. && a.lvdserrrateB == 0. && a.lvdserrrateC == 0.) {
+      s << dumpArray(int2Blob(1));
+      s << dumpArray(double2Blob(a.lvdserrrateM));
+    } else {
+      s << dumpArray(int2Blob(4));
+      s << dumpArray(double2Blob(a.lvdserrrateA));
+      s << dumpArray(double2Blob(a.lvdserrrateB));
+      s << dumpArray(double2Blob(a.lvdserrrateC));
+      s << dumpArray(double2Blob(a.lvdserrrateM));
+    }
+    s << dumpArray(double2Blob(a.overflowRatio));
+    s << dumpVector(string2Blob(a.linkMask));
+    s << dumpVector(string2Blob(a.linkMatrix));
+
+    auto u = [&](unsigned int v) { s << dumpArray(uint2Blob(v)); };
+    u(a.VNTimerDel); u(a.VPTimerDel); u(a.VNDAC); u(a.VPFoll); u(a.VNComp); u(a.VNHB);
+    u(a.VPComp2); u(a.VPPump); u(a.VNLVDSDel); u(a.VNLVDS);
+    u(a.VNDcl); u(a.VPDcl); u(a.VNDelPreEmp); u(a.VPDelPreEmp); u(a.VNDelDcl); u(a.VPDelDcl);
+    u(a.VNDelDclMux); u(a.VPDelDclMux);
+    u(a.VNVCO); u(a.VPVCO); u(a.VNOutPix); u(a.VPLoadPix); u(a.VNBiasPix); u(a.BLResDig);
+    u(a.VNPix2); u(a.VPDAC); u(a.VPComp1); u(a.VNDel);
+    u(a.VNRegC); u(a.VNFollPix); u(a.VNFBPix); u(a.VNPix); u(a.ThRes); u(a.BLResPix);
+    u(a.BiasBlock_on); u(a.Bandgap_on);
+    u(a.SelFast); u(a.timerend); u(a.ckdivend); u(a.ckdivend2);
+    u(a.vcal); u(a.BLPix); u(a.ThPix); u(a.ThHigh); u(a.ThLow); u(a.ThHigh2); u(a.ThLow2);
+    u(a.Baseline); u(a.VDAC1); u(a.ref_Vss);
   }
   return s.str();
 }
@@ -602,25 +666,25 @@ void calPixelQualityLMV2::readCsv(string filename) {
     a.id = stoi(tokens[0]);
     a.ckdivend = stoi(tokens[1]);
     a.ckdivend2 = stoi(tokens[2]);
-    a.linkA = stoi(tokens[3]);
-    a.linkB = stoi(tokens[4]);
-    a.linkC = stoi(tokens[5]);
-    a.linkM = stoi(tokens[6]);
+    int nLinkQual = stoi(tokens[3]);
+    a.linkQual.clear();
+    for (int i = 0; i < nLinkQual; ++i) a.linkQual.push_back(stoi(tokens[4 + i]));
     // -- initialize column map
-    int ncol = stoi(tokens[7]);
+    int base = 4 + nLinkQual;
+    int ncol = stoi(tokens[base]);
     a.mcol.clear();
     for (int ipix = 0; ipix < ncol; ++ipix) {
-      int icol           = stoi(tokens[8 + 2*ipix]);
-      unsigned int iqual = stoi(tokens[8 + 2*ipix + 1]);
+      int icol           = stoi(tokens[base + 1 + 2*ipix]);
+      unsigned int iqual = stoi(tokens[base + 1 + 2*ipix + 1]);
       a.mcol[icol] = static_cast<char>(iqual);
     }
     // -- initialize pixel map
-    int npix = stoi(tokens[8 + 2*ncol]);
+    int npix = stoi(tokens[base + 1 + 2*ncol]);
     a.mpixel.clear();
     for (int ipix = 0; ipix < npix; ++ipix) {
-      int icol           = stoi(tokens[9 + 2*ncol + ipix*3]);
-      int irow           = stoi(tokens[9 + 2*ncol + ipix*3 + 1]);
-      int iqual          = stoi(tokens[9 + 2*ncol + ipix*3 + 2]);
+      int icol           = stoi(tokens[base + 2 + 2*ncol + ipix*3]);
+      int irow           = stoi(tokens[base + 2 + 2*ncol + ipix*3 + 1]);
+      int iqual          = stoi(tokens[base + 2 + 2*ncol + ipix*3 + 2]);
       a.mpixel[icol*250 + irow] = static_cast<char>(iqual);
     }
     fMapConstants.insert(make_pair(a.id, a));
@@ -634,13 +698,14 @@ void calPixelQualityLMV2::readCsv(string filename) {
 // ----------------------------------------------------------------------
 void calPixelQualityLMV2::writeCsv(string filename) {
   ofstream OUTS(filename);
-  OUTS << "#chipID,ckdivend,ckdivend2,linkA,linkB,linkC,linkM,ncol[,icol,iqual],npix[,icol,irow,iqual] NB: 0 = good, 1 = noisy, 2 = suspect, 3 = declared bad, 9 = turned off" << endl;
+  OUTS << "#chipID,ckdivend,ckdivend2,nlink[,qual],ncol[,icol,iqual],npix[,icol,irow,iqual] NB: nlink 3 = A,B,C; nlink 1 = M. 0 = good, 1 = noisy, 2 = suspect, 3 = declared bad, 9 = turned off" << endl;
 
  
   for (auto it: fMapConstants) {
-    OUTS << it.first << "," << it.second.ckdivend << "," << it.second.ckdivend2 << "," 
-         << it.second.linkA << "," << it.second.linkB << "," << it.second.linkC << "," 
-         << it.second.linkM << ",";
+    OUTS << it.first << "," << it.second.ckdivend << "," << it.second.ckdivend2 << ","
+         << it.second.linkQual.size();
+    for (int qual : it.second.linkQual) OUTS << "," << qual;
+    OUTS << ",";
     OUTS << it.second.mcol.size();
     for (auto itC: it.second.mcol) {
       OUTS << "," << itC.first;
@@ -662,12 +727,8 @@ calPixelQualityLMV2::Status calPixelQualityLMV2::getLinkStatus(unsigned int chip
     return Status::ChipNotFound; // -- chip not found
   }
   
-  switch (ilink) {
-    case 0: return static_cast<Status>(fMapConstants[chipid].linkA);
-    case 1: return static_cast<Status>(fMapConstants[chipid].linkB);
-    case 2: return static_cast<Status>(fMapConstants[chipid].linkC);
-    case 3: return static_cast<Status>(fMapConstants[chipid].linkM);
-    default: return Status::ChipNotFound; // -- invalid link number
-  }
+  int qual = linkQualAt(chipid, ilink);
+  if (qual < 0) return Status::ChipNotFound;
+  return static_cast<Status>(qual);
 }
 
