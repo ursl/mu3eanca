@@ -65,6 +65,8 @@ Mu3eConditions::Mu3eConditions(std::string gt, cdbAbs *db) : fDB(db), fGT(gt) {
   int verbose(0);
   calAbs *cal(0);
   cout << "Mu3eConditions::Mu3eConditions> creating basic classes" << endl;
+
+  // FIXME walk fTags and create only those contained in there
   cal = createClass("cablingmap_");
   if (cal) cal->setVerbosity(verbose);
 
@@ -91,8 +93,8 @@ Mu3eConditions::Mu3eConditions(std::string gt, cdbAbs *db) : fDB(db), fGT(gt) {
   if (cal) cal->setVerbosity(verbose);
   cal = createClass("pixelmask_");
   if (cal) cal->setVerbosity(verbose);
-  cal = createClass("pixelqualitylm_");
-  if (cal) cal->setVerbosity(verbose);
+  //cal = createClass("pixelqualitylm_");
+  //if (cal) cal->setVerbosity(verbose);
   cal = createClass("pixelqualitylmv2_");
   if (cal) cal->setVerbosity(verbose);
   cal = createClass("pixeltimecalibration_");
@@ -115,6 +117,14 @@ Mu3eConditions::~Mu3eConditions() {
 
 // ----------------------------------------------------------------------
 calAbs* Mu3eConditions::createClass(string name) {
+
+  // -- move forward
+  if (name == "pixelqualitylm_") {
+    name = "pixelqualitylmv2_";
+    cout << "Mu3eConditions::createClass> INFO: pixelqualitylm_ is deprecated, using pixelqualitylmv2_ instead" << endl;
+  }
+  // -- FIXME also for eventStuffV3 new class for old tag!
+
   string tag("nada");
   for (auto it : fTags) {
     //cout << "Mu3eConditions::createClass> searching " << name << ", looking at " << it << endl;
@@ -122,6 +132,21 @@ calAbs* Mu3eConditions::createClass(string name) {
       tag = it;
       //cout << "Mu3eConditions::createClass> found " << tag << endl;
       break;
+    }
+  }
+
+  // -- old GT: pixelqualitylm_XX is present, pixelqualitylmv2_ is not.
+  //    The class name stays pixelqualitylmv2_ so the factory builds V2.
+  //    The registration key stays the real tag, so the IOV hash stays valid.
+  //    "pixelqualitylm_" does not match a v2 tag: the character after "lm" is "v".
+  if ((string::npos != tag.find("nada")) && (name == "pixelqualitylmv2_")) {
+    for (auto it : fTags) {
+      if (string::npos != it.find("pixelqualitylm_")) {
+        tag = it;
+        cout << "Mu3eConditions::createClass> INFO: no pixelqualitylmv2_ in GT " << fGT
+             << ", registering " << tag << " as calPixelQualityLMV2" << endl;
+        break;
+      }
     }
   }
 
@@ -237,9 +262,19 @@ vector<string> Mu3eConditions::getTags(string filter) {
 
 // ----------------------------------------------------------------------
 calAbs* Mu3eConditions::getCalibration(std::string name) {
+  // -- pixelqualitylmv2_ falls back to a registered pixelqualitylm_XX key.
+  //    A v2 key wins when both are present. The "_" keeps the two names apart.
+  calAbs *legacy(0);
   for (auto it: fCalibrations) {
     if (fVerbose > 10) cout << "  Mu3eConditions::getCalibration> looking at " << it.first << endl;
     if (string::npos != it.first.find(name)) return it.second;
+    if ((name == "pixelqualitylmv2_") && (string::npos != it.first.find("pixelqualitylm_"))) {
+      legacy = it.second;
+    }
+  }
+  if (legacy) {
+    cout << "Mu3eConditions::getCalibration> INFO: pixelqualitylmv2_ not registered, using pixelqualitylm_" << endl;
+    return legacy;
   }
   return 0;
 }

@@ -28,6 +28,8 @@ public:
   uint32_t id(uint32_t id) {return fMapConstants[id].id;}
 
   std::string getName() override {return fPixelQualityTag;}
+  // 1 = pixelqualitylm_, 2 = pixelqualitylmv2_. Hash first, schema when the hash has neither name.
+  int         pixelQualityPayloadVersion(const std::string& schema, const std::string& hash) const;
   void        calculate(std::string hash) override;
 
   std::string makeBLOB() override;
@@ -82,6 +84,9 @@ private:
   // linkQual size 3: indices 0,1,2 are A,B,C. Size 1: index 0 is M.
   // ilink keeps the old numbering: 0=A, 1=B, 2=C, 3=M. Returns -1 if that link is absent.
   int linkQualAt(unsigned int chipid, int ilink) const;
+
+  // -- pixelqualitylm_ payload, filled into the V2 constants
+  void calculate1(std::string hash);
 
   std::string fPixelQualityTag{"pixelqualitylmv2_"};
   std::string fSchema{

@@ -55,6 +55,10 @@ public:
 
   void    registerCalibration(std::string tag, calAbs *c);
   void    printCalibrations();
+
+  // -- get a calibration by name, standard accessor in 
+  //    mu3eUtil/tools/src/mu3e/tools/cdb.h
+  //    template <typename T> T* cdbCal(const std::string& name)
   calAbs* getCalibration(std::string name);
 
   // -- replace a calibration with a different tag 

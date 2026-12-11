@@ -92,6 +92,7 @@ calAbs* Mu3eCalFactory::createClassWithDB(string name, string tag, cdbAbs *db) {
   } else if (name.find("eventstuffv1_") != string::npos)  {
     a = new calEventStuffV1(db, tag);
   } else if (name.find("eventstuffv2_") != string::npos)  {
+    // -- FIXME new class for old tag!
     a = new calEventStuffV2(db, tag);
   } else if (name.find("eventstuffv3_") != string::npos)  {
     a = new calEventStuffV3(db, tag);
@@ -104,7 +105,8 @@ calAbs* Mu3eCalFactory::createClassWithDB(string name, string tag, cdbAbs *db) {
   } else if (name.find("pixelalignment_") != string::npos) {
     a = new calPixelAlignment(db, tag);
   } else if (name.find("pixelqualitylm_") != string::npos)  {
-    a = new calPixelQualityLM(db, tag);
+    // -- NB: new class for old tag!
+    a = new calPixelQualityLMV2(db, tag);
   } else if (name.find("pixelqualitylmv2_") != string::npos)  {
     a = new calPixelQualityLMV2(db, tag);
   } else if (name.find("pixelefficiency_") != string::npos)  {
@@ -149,6 +151,7 @@ calAbs* Mu3eCalFactory::createClassFromFile(string hash, string dir) {
   } else if (hash.find("eventstuffv1_") != string::npos)  {
     a = new calEventStuffV1();
   } else if (hash.find("eventstuffv2_") != string::npos)  {
+    // -- FIXME new class for old tag!
     a = new calEventStuffV2();
   } else if (hash.find("eventstuffv3_") != string::npos)  {
     a = new calEventStuffV3();
@@ -161,7 +164,8 @@ calAbs* Mu3eCalFactory::createClassFromFile(string hash, string dir) {
   } else if (hash.find("pixelalignment_") != string::npos) {
     a = new calPixelAlignment();
   } else if (hash.find("pixelqualitylm_") != string::npos)  {
-    a = new calPixelQualityLM();
+    // -- NB: new class for old tag!
+    a = new calPixelQualityLMV2();
   } else if (hash.find("pixelqualitylmv2_") != string::npos)  {
     a = new calPixelQualityLMV2();
   } else if (hash.find("pixeltimecalibration_") != string::npos)  {
@@ -191,8 +195,10 @@ calAbs* Mu3eCalFactory::createClassFromFile(string hash, string dir) {
   a->calculate(hash);
   
   if (fVerbose > 0) cout << "Mu3eCalFactory::createClassFromFile("
-                           << hash  << ", " << dir << ")"
-                           << ") " << (a? " success" : "failure")
+                           << hash  << ", " 
+                           << dir << ")"
+                           << " name: " << a->getName() << ", "
+                           << (a? " success" : "failure")
                            << endl;
                            
   return a;

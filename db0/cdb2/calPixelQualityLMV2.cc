@@ -4,6 +4,7 @@
 #include <iostream>
 #include <sstream>
 #include "calPixelQualityLMV2.hh"
+#include "calPixelQualityLM.hh"
 #include "calPixelMask.hh"
 #include "Mu3eConditions.hh"
 
@@ -106,11 +107,29 @@ calPixelQualityLMV2::~calPixelQualityLMV2() {
 
 
 // ----------------------------------------------------------------------
+// "pixelqualitylm_" does not occur inside "pixelqualitylmv2_" (the next character is "v").
+int calPixelQualityLMV2::pixelQualityPayloadVersion(const string& schema, const string& hash) const {
+  if (string::npos != hash.find("pixelqualitylmv2_")) return 2;
+  if (string::npos != hash.find("pixelqualitylm_")) return 1;
+  if (string::npos != schema.find("ui_linkA")) return 1;
+  if (string::npos != schema.find("i_link[")) return 2;
+  return 2;
+}
+
+
+// ----------------------------------------------------------------------
 void calPixelQualityLMV2::calculate(string hash) {
-  if (fVerbose) cout << "calPixelQualityLM::calculate() with "
-                     << "fHash ->" << hash << "<-";
+  const payload& pl = fTagIOVPayloadMap[hash];
+  int version = pixelQualityPayloadVersion(pl.fSchema, hash);
+  if (fVerbose) cout << "calPixelQualityLMV2::calculate() with "
+                     << "fHash ->" << hash << "<- version " << version << endl;
+  if (version == 1) {
+    calculate1(hash);
+    return;
+  }
+
   fMapConstants.clear();
-  string spl = fTagIOVPayloadMap[hash].fBLOB;
+  string spl = pl.fBLOB;
 
   std::vector<char> buffer(spl.begin(), spl.end());
   std::vector<char>::iterator ibuffer = buffer.begin();
@@ -120,7 +139,7 @@ void calPixelQualityLMV2::calculate(string hash) {
 
   int npix(0), ncol(0);
   while (ibuffer != buffer.end()) {
-    constants a;
+    constants a{};
     a.id = blob2UnsignedInt(getData(ibuffer));
 
     // i_link[ui_qual]: 3 entries are A,B,C; 1 entry is M
@@ -151,6 +170,7 @@ void calPixelQualityLMV2::calculate(string hash) {
         a.mpixel.insert({ idx, static_cast<char>(iqual) });
       }
     }
+
     // i_nlnk[,lvdserrrate]. Size 1 is the M rate; size 3 is A,B,C.
     int nlink = blob2Int(getData(ibuffer));
     a.lvdsErrorRate.clear();
@@ -233,6 +253,73 @@ void calPixelQualityLMV2::calculate(string hash) {
   } else {
     if (fVerbose) cout << "calPixelQualityLM::calculate> did not find pixel mask information" << endl;
     fCalPixelMask = 0; 
+  }
+}
+
+
+// ----------------------------------------------------------------------
+void calPixelQualityLMV2::calculate1(string hash) {
+  if (fVerbose) cout << "calPixelQualityLMV2::calculate1() with "
+                     << "fHash ->" << hash << "<-" << endl;
+  fMapConstants.clear();
+  string spl = fTagIOVPayloadMap[hash].fBLOB;
+
+  std::vector<char> buffer(spl.begin(), spl.end());
+  std::vector<char>::iterator ibuffer = buffer.begin();
+
+  unsigned int header = blob2UnsignedInt(getData(ibuffer));
+  if (fVerbose) cout << " header: " << hex << header << dec << endl;
+
+  int npix(0), ncol(0);
+  while (ibuffer != buffer.end()) {
+    constants a{};
+    a.id = blob2UnsignedInt(getData(ibuffer));
+    // ui_id, ui_ckdivend, ui_ckdivend2, ui_linkA, ui_linkB, ui_linkC, ui_linkM, columns, pixels.
+    // linkM is the overflow encoding, not a fourth link quality.
+    a.ckdivend = blob2UnsignedInt(getData(ibuffer));
+    a.ckdivend2 = blob2UnsignedInt(getData(ibuffer));
+    unsigned int linkA = blob2UnsignedInt(getData(ibuffer));
+    unsigned int linkB = blob2UnsignedInt(getData(ibuffer));
+    unsigned int linkC = blob2UnsignedInt(getData(ibuffer));
+    unsigned int linkM = blob2UnsignedInt(getData(ibuffer));
+    a.linkQual.push_back(static_cast<int>(linkA));
+    a.linkQual.push_back(static_cast<int>(linkB));
+    a.linkQual.push_back(static_cast<int>(linkC));
+    if (linkM == 0) a.overflowRatio = 0.;
+    else if (linkM == 1) a.overflowRatio = 9.99e99;
+    else a.overflowRatio = 1. / static_cast<double>(linkM);
+
+    ncol = blob2Int(getData(ibuffer));
+    if (ncol > 0) {
+      for (int i = 0; i < ncol; ++i) {
+        int icol           = blob2Int(getData(ibuffer));
+        unsigned int iqual = blob2UnsignedInt(getData(ibuffer));
+        a.mcol.insert({ icol, static_cast<char>(iqual) });
+      }
+    }
+
+    npix = blob2Int(getData(ibuffer));
+    if (npix > 0) {
+      for (int i = 0; i < npix; ++i) {
+        int icol           = blob2Int(getData(ibuffer));
+        int irow           = blob2Int(getData(ibuffer));
+        unsigned int iqual = blob2UnsignedInt(getData(ibuffer));
+        a.mpixel.insert({ icol*250 + irow, static_cast<char>(iqual) });
+      }
+    }
+
+    fMapConstants.insert(make_pair(a.id, a));
+  }
+  if (fVerbose) cout << " inserted " << fMapConstants.size() << " constants" << endl;
+
+  fMapConstantsIt = fMapConstants.begin();
+
+  fCalPixelMask = dynamic_cast<calPixelMask*>(Mu3eConditions::instance()->getCalibration("pixelmask"));
+  if (fCalPixelMask) {
+    if (fVerbose) cout << "calPixelQualityLMV2::calculate1> found pixel mask with hash ->" << fCalPixelMask->getHash() << "<-" << endl;
+  } else {
+    if (fVerbose) cout << "calPixelQualityLMV2::calculate1> did not find pixel mask information" << endl;
+    fCalPixelMask = 0;
   }
 }
 
@@ -451,6 +538,18 @@ void calPixelQualityLMV2::printBLOB(std::string sblob, int verbosity) {
 
 // ----------------------------------------------------------------------
 string calPixelQualityLMV2::printBLOBString(std::string sblob, int verbosity) {
+  // The blob carries no layout flag. A stored payload with the same bytes
+  // supplies the schema and hash. makeBLOB() writes the V2 layout, so it
+  // does not match an old payload and stays on the printer below.
+  for (const auto& it : fTagIOVPayloadMap) {
+    if (it.second.fBLOB != sblob) continue;
+    if (1 == pixelQualityPayloadVersion(it.second.fSchema, it.first)) {
+      calPixelQualityLM legacy;
+      return legacy.printBLOBString(sblob, verbosity);
+    }
+    break;
+  }
+
   stringstream ss;
 
   std::vector<char> buffer(sblob.begin(), sblob.end());
