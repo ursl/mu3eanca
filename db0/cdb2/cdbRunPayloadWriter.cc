@@ -30,9 +30,9 @@ using namespace std;
 // 
 // ./bin/cdbRunPayloadWriter -m pixelmask-ideal -a "ideal tag, for completeness only" -t mcidealv6.9 -r 1
 // 
-// ./bin/cdbRunPayloadWriter -m cablingmap-ideal -f ascii/cablingMap-ideal.json
-// ./bin/cdbRunPayloadWriter -c cablingmap -f ascii/cablingMap-ideal.json -p payloads -a "ideal cabling map for 2026 with all subsystems" -t datav8.0=2026V0 -i 1
-// ./bin/cdbRunPayloadWriter -m cablingmap-2026swap -f ascii/cablingMap-ideal.json -p payloads -a "2026 cabling map with sensor id swap" -t datav8.0=2026V0 -i 1
+// ./bin/cdbRunPayloadWriter -m cablingmap-ideal -f ascii/cablingMap-ideal.json  -a "nothing to be swapped"
+// ./bin/cdbRunPayloadWriter -c cablingmap -f ascii/cablingMap-ideal.json -p payloads -a "ideal cabling map for 2026 with all subsystems" -t datav8.a=2026V0 -i 1
+// ./bin/cdbRunPayloadWriter -m cablingmap-2026swap -f ascii/cablingMap-ideal.json -p payloads -a "2026 cabling map with sensor id swap" -t datav8.a=2026V0 -i 1
 // ----------------------------------------------------------------------
 
 
@@ -222,16 +222,6 @@ int main(int argc, const char* argv[]) {
   }
 
   // -- IDEAL quality inputs (chip / fibre / tile lists with perfect status)
-  if (mode == "pixelqualitylm-ideal") {
-    if (filename == "unset") {
-      cout << "Error: filename is unset" << endl;
-      cout << "Usage: cdbRunPayloadWriter -m pixelqualitylm-ideal -f filename [-t filterMode]" << endl;
-      return 0;
-    }
-    string filter = (tagname != "unset") ? tagname : string("ideal");
-    writer.writePixelQualityLMIdealInput(filename, filter);
-    return 0;
-  }
   if (mode == "pixelqualitylmv2-ideal") {
     if (filename == "unset") {
       cout << "Error: filename is unset" << endl;

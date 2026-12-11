@@ -50,8 +50,7 @@ public:
   void writeFibreQualityPayloads(std::string payloaddir, std::string gt, std::string filename, std::string annotation, int iov);
   void writeFibreQualityIdealInput(std::string filename, std::string mode = "all");
 
-  void writePixelQualityLMPayloads(std::string payloaddir, std::string gt, std::string filename, std::string annotation, int iov);
-  void writePixelQualityLMIdealInput(std::string filename, std::string mode = "all");
+  void writePixelQualityLMV2Payloads(std::string payloaddir, std::string gt, std::string filename, std::string annotation, int iov);
   void writePixelQualityLMV2IdealInput(std::string filename, std::string mode = "all");
 
   void writeTileQualityPayloads(std::string payloaddir, std::string gt, std::string filename, std::string annotation, int iov);

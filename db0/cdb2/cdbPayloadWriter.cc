@@ -32,6 +32,7 @@
 #include "calMppcAlignment.hh"
 #include "calPixelAlignment.hh"
 #include "calPixelQualityLM.hh"
+#include "calPixelQualityLMV2.hh"
 #include "calPixelEfficiency.hh"
 #include "calPixelMask.hh"
 #include "calPixelTimeCalibration.hh"
@@ -1026,7 +1027,7 @@ void cdbPayloadWriter::run(int argc, const char* argv[]) {
         if (1 == irun) didRunOne = true;
         cout << "filename = " << filename << " srun ->" << srun << "<- run = " << irun << endl;
         writeEventStuffV2Payloads(payloaddir, gt, filename, annotation, irun);
-      } else if (cal == "pixelqualitylm") {
+      } else if (cal == "pixelqualitylmv2") {
         replaceAll(srun, ".csv", "");
         replaceAll(srun, inputfiledir, "");
         replaceAll(srun, "/", "");
@@ -1034,7 +1035,7 @@ void cdbPayloadWriter::run(int argc, const char* argv[]) {
         int irun = ::stoi(srun);
         if (1 == irun) didRunOne = true;
         cout << "filename = " << filename << " srun ->" << srun << "<- run = " << irun << endl;
-        writePixelQualityLMPayloads(payloaddir, gt, filename, annotation, irun);
+        writePixelQualityLMV2Payloads(payloaddir, gt, filename, annotation, irun);
       } else if (cal == "fibrequality") {
         replaceAll(srun, ".csv", "");
         replaceAll(srun, inputfiledir, "");
@@ -1107,8 +1108,8 @@ void cdbPayloadWriter::run(int argc, const char* argv[]) {
   if (string::npos != cal.find("pixelefficiency")) {
     writePixelEfficiencyPayloads(payloaddir, gt, filename, annotation, iov);
   }
-  if (string::npos != cal.find("pixelqualitylm")) {
-    writePixelQualityLMPayloads(payloaddir, gt, filename, annotation, iov);
+  if (string::npos != cal.find("pixelqualitylmv2")) {
+    writePixelQualityLMV2Payloads(payloaddir, gt, filename, annotation, iov);
   }
   if (string::npos != cal.find("pixeltimecalibration")) {
     writePixelTimeCalibrationPayloads(payloaddir, gt, filename, annotation, iov);
@@ -1537,14 +1538,14 @@ void cdbPayloadWriter::writeEventStuffV3Payloads(string payloaddir, string gt, s
 
 
 // ----------------------------------------------------------------------
-void cdbPayloadWriter::writePixelQualityLMPayloads(string payloaddir, string tag, string filename, string annotation, int iov) {
+void cdbPayloadWriter::writePixelQualityLMV2Payloads(string payloaddir, string tag, string filename, string annotation, int iov) {
   cout << "   ->cdbInitGT> writing local template pixelqualitylm payloads" 
   << " from file " << filename << " for tag " << tag << endl;
-  calPixelQualityLM *cpq = new calPixelQualityLM();
+  calPixelQualityLMV2 *cpq = new calPixelQualityLMV2();
   
   cpq->readCsv(filename);
   string spl = cpq->makeBLOB();
-  string hash = "tag_pixelqualitylm_" + tag + "_iov_" + to_string(iov);
+  string hash = "tag_pixelqualitylmv2_" + tag + "_iov_" + to_string(iov);
   payload pl;
   pl.fHash = hash;
   pl.fComment = annotation + string(". ") + cpq->getStatusDocumentation();
@@ -1558,24 +1559,6 @@ void cdbPayloadWriter::writePixelQualityLMPayloads(string payloaddir, string tag
     remove(filename.c_str()); 
   }
 }
-
-// ----------------------------------------------------------------------
-void cdbPayloadWriter::writePixelQualityLMIdealInput(string filename, std::string mode) {
-  cout << "   ->cdbWritePayload::writePixelQualityLMIdealInput> writing pixel chipIDs to file " << filename 
-      << " for mode " << mode
-       << endl;
-  
-  vector<unsigned int> vChipIDs;
-  fillChipIDs(vChipIDs, mode);
-  
-  ofstream ONS;
-  ONS.open(filename);
-  for (auto &id : vChipIDs) {
-    ONS << id << "," << 31 << "," << 0 << "," << 0 << "," << 0 << "," << 0 << "," << 0 << "," << 0 << "," << 0 << endl;
-  }
-  ONS.close();
-  
-};
 
 // ----------------------------------------------------------------------
 void cdbPayloadWriter::writePixelQualityLMV2IdealInput(string filename, std::string mode) {
@@ -2417,38 +2400,14 @@ void cdbPayloadWriter::writeDetSetupV1IdealInput(string filename, string annotat
 
 // ----------------------------------------------------------------------
 void cdbPayloadWriter::writeCablingMapIdealInput(std::string filename, std::string annotation) {
-  cout << "   ->cdbPayloadWriter::writeCablingMapIdealInput> writing cabling map ideal input" << endl;
-
-  vector<unsigned int> vChipIDs;
-  fillChipIDs(vChipIDs, "all");
-  cout << "   ->cdbPayloadWriter::writeCablingMapIdealInput> filling " << vChipIDs.size() << " chip IDs" << endl;
-
-  vector<unsigned int> vFibreIDs;
-  fillFibreIDs(vFibreIDs, "all");
-  cout << "   ->cdbPayloadWriter::writeCablingMapIdealInput> filling " << vFibreIDs.size() << " fibre IDs" << endl;
-
-  vector<unsigned int> vTileIDs;
-  fillTileIDs(vTileIDs, "all");
-  cout << "   ->cdbPayloadWriter::writeCablingMapIdealInput> filling " << vTileIDs.size() << " tile IDs" << endl;
-
-  auto section = [](const vector<unsigned int>& ids, int type) {
-    nlohmann::ordered_json arr = nlohmann::ordered_json::array();
-    for (unsigned int id : ids) {
-      nlohmann::ordered_json entry;
-      entry["type"] = type;
-      entry["asicid"] = id;
-      entry["globalchipid"] = id;
-      entry["links"] = nlohmann::ordered_json::array();
-      arr.push_back(std::move(entry));
-    }
-    return arr;
-  };
+  cout << "   ->cdbPayloadWriter::writeCablingMapIdealInput> writing sparse ideal cabling map" << endl;
+  cout << "   ->cdbPayloadWriter::writeCablingMapIdealInput> identity entries are omitted" << endl;
 
   nlohmann::ordered_json root;
   if (!annotation.empty()) root["comment"] = annotation;
-  root["pixel"] = section(vChipIDs, 0);
-  root["fibre"] = section(vFibreIDs, 1);
-  root["tile"] = section(vTileIDs, 2);
+  root["pixel"] = nlohmann::ordered_json::array();
+  root["fibre"] = nlohmann::ordered_json::array();
+  root["tile"] = nlohmann::ordered_json::array();
 
   ofstream ofs(filename);
   ofs << root.dump(2) << endl;
@@ -2485,11 +2444,16 @@ void cdbPayloadWriter::writeCablingMapPayloads(std::string payloaddir, std::stri
       nlohmann::ordered_json reduced = nlohmann::ordered_json::array();
       for (const auto& el : doc[key]) {
         if (!el.is_object()) continue;
+        unsigned int asicid = el.value("asicid", 0u);
+        unsigned int globalchipid = el.value("globalchipid", asicid);
         unsigned int id = el.value("globalchipid", el.value("asicid", 0u));
-        if (allowed.count(id)) reduced.push_back(el);
+        if (allowed.count(id) == 0) continue;
+        bool linksEmpty = !el.contains("links") || !el["links"].is_array() || el["links"].empty();
+        if (asicid == globalchipid && linksEmpty) continue;
+        reduced.push_back(el);
       }
       cout << "   ->cdbPayloadWriter::writeCablingMapPayloads> filtering " << key
-           << " from " << doc[key].size() << " to " << reduced.size() << endl;
+           << " from " << doc[key].size() << " to " << reduced.size() << " non-trivial" << endl;
       doc[key] = std::move(reduced);
     };
 
@@ -2599,36 +2563,54 @@ void cdbPayloadWriter::writeCablingMapPayload2026Swap(string payloaddir, string 
     }
     INS.close();
 
-    auto filterSection = [&](const char* key, const vector<unsigned int>& keep, size_t fullSize) {
+    map<unsigned int, nlohmann::ordered_json> linksByAsic;
+    auto harvestLinks = [&](const char* key) {
       if (!doc.contains(key) || !doc[key].is_array()) return;
-      bool doFilter = !keep.empty() && keep.size() < fullSize;
-      bool doSwap = strcmp(key, "pixel") == 0;
-      if (!doFilter && !doSwap) return;
-      set<unsigned int> allowed(keep.begin(), keep.end());
-      nlohmann::ordered_json reduced = nlohmann::ordered_json::array();
       for (const auto& el : doc[key]) {
         if (!el.is_object()) continue;
-        unsigned int asicid = el.value("asicid", 0u);
-        if (doFilter && allowed.count(asicid) == 0) continue;
-        nlohmann::ordered_json entry = el;
-        entry["asicid"] = asicid;
-        if (doSwap) entry["globalchipid"] = swap_sensor_id(asicid);
-        reduced.push_back(std::move(entry));
+        if (!el.contains("links") || !el["links"].is_array() || el["links"].empty()) continue;
+        linksByAsic[el.value("asicid", 0u)] = el["links"];
       }
-      cout << "   ->cdbPayloadWriter::writeCablingMapPayload2026Swap> " << key
-           << " from " << doc[key].size() << " to " << reduced.size() << endl;
-      doc[key] = std::move(reduced);
+    };
+    harvestLinks("pixel");
+    harvestLinks("fibre");
+    harvestLinks("tile");
+
+    // Chip lists supply the ids. The input file only contributes link offsets.
+    // Identity rows are not written.
+    auto sparseSection = [&](const vector<unsigned int>& ids, int type, bool doSwap) {
+      nlohmann::ordered_json arr = nlohmann::ordered_json::array();
+      for (unsigned int asicid : ids) {
+        unsigned int globalchipid = doSwap ? swap_sensor_id(asicid) : asicid;
+        nlohmann::ordered_json links = nlohmann::ordered_json::array();
+        auto it = linksByAsic.find(asicid);
+        if (it != linksByAsic.end()) links = it->second;
+        if (asicid == globalchipid && links.empty()) continue;
+        nlohmann::ordered_json entry;
+        entry["type"] = type;
+        entry["asicid"] = asicid;
+        entry["globalchipid"] = globalchipid;
+        entry["links"] = std::move(links);
+        arr.push_back(std::move(entry));
+      }
+      return arr;
     };
 
     vector<unsigned int> vPixel;
     fillChipIDs(vPixel, mode);
-    filterSection("pixel", vPixel, fChipIDs.size());
     vector<unsigned int> vFibre;
     fillFibreIDs(vFibre, mode);
-    filterSection("fibre", vFibre, fFibreIDs.size());
     vector<unsigned int> vTile;
     fillTileIDs(vTile, mode);
-    filterSection("tile", vTile, fTileIDs.size());
+    nlohmann::ordered_json sparse;
+    if (doc.contains("comment")) sparse["comment"] = doc["comment"];
+    sparse["pixel"] = sparseSection(vPixel, 0, true);
+    sparse["fibre"] = sparseSection(vFibre, 1, false);
+    sparse["tile"] = sparseSection(vTile, 2, false);
+    cout << "   ->cdbPayloadWriter::writeCablingMapPayload2026Swap> sparse pixel "
+         << sparse["pixel"].size() << " fibre " << sparse["fibre"].size()
+         << " tile " << sparse["tile"].size() << endl;
+    doc = std::move(sparse);
 
     tmpFilename = filename;
     size_t lastSlash = tmpFilename.find_last_of("/");
