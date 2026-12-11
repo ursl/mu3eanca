@@ -22,7 +22,7 @@
 #include "calMppcAlignment.hh"
 #include "calTileAlignment.hh"
 #include "calPixelCablingMap.hh"
-#include "calPixelQualityLM.hh"
+#include "calPixelQualityLMV2.hh"
 
 #include "calDetSetupV1.hh"
 
@@ -33,6 +33,7 @@ void insertIovTag(const std::string &jsondir, const std::string &tag, int insert
 
 void exeV80(string jsondir);
 void exeV81(string jsondir);
+void exeV8a(string jsondir, string gtstub);
 
 // ----------------------------------------------------------------------
 // cdbInitGT 
@@ -53,7 +54,7 @@ void exeV81(string jsondir);
 // merlin> ./bin/cdbInitGT -g mcidealv6.5 -j ~/data/mu3e/cdb 
 //
 // -- -x allows definition of complete workflows, adding e.g. a second iov
-//    ./bin/cdbInitGT -x v8.1 -j ~/data/mu3e/test-cdb
+//    ./bin/cdbInitGT -x v8.a -j ~/data/mu3e/test-cdb
 // ----------------------------------------------------------------------
 
 struct structGT {
@@ -72,7 +73,41 @@ int main(int argc, const char* argv[]) {
   // -- global tags
   // ----------------------------------------------------------------------
   map<string, structGT> iniStructGT = {
-    // -- v8.1
+    // -- v8.a
+    //    + pixelQualityLMV2
+    //    + cabling swap active, hence aligned geometry back to "proper" places as described by global chipID
+    {"mcidealv8.aV0", {
+      .gt = "mcidealv8.aV0",
+      .tags = {"cablingmap_ideal", "detsetupv1_ideal", "eventstuffv3_ideal", 
+               "fibrealignment_", "fibrequality_ideal",
+               "mppcalignment_", 
+               "pixelalignment_", "pixelqualitylmv2_ideal", "pixelefficiency_ideal", "pixeltimecalibration_ideal", 
+               "tilealignment_", "tilequality_ideal", "tiletimecalibration_ideal"},
+      .comment = "Geometry (L3 rotations)/mppcID corrections for MC ideal (=complete) detector. No deficiencies, all 100% efficient",
+      .rootfile = string(LOCALDIR) + "/ascii/mcidealv8.0-sim-beam.root"
+    }},
+    {"datav8.a=2026V0", {
+      .gt = "datav8.a=2026V0",
+      .tags = {"cablingmap_", "detsetupv1_", "eventstuffv3_datav7.1=2026V0", 
+               "fibrealignment_", "fibrequality_", 
+               "mppcalignment_",    
+               "pixelalignment_", "pixelqualitylmv2_", "pixelefficiency_", "pixeltimecalibration_", 
+               "tilealignment_", "tilequality_", "tiletimecalibration_"},
+      .comment = "Sensor geometry + cabling swaps + DF alignment retro-swapped + mppcID correction for 2026 detector",
+      .rootfile = string(LOCALDIR) + "/ascii/correctedAlignment2026Final.root"
+    }}, 
+    {"mcrealisticv8.a=2026V0", {
+      .gt = "mcrealisticv8.a=2026V0",
+      .tags = {"cablingmap_ideal", "detsetupv1_", "eventstuffv3_datav7.1=2026V0", 
+               "fibrealignment_", "fibrequality_datav8.a=2026V0", 
+               "mppcalignment_", 
+               "pixelalignment_", "pixelefficiency_datav8.a=2026V0", "pixelqualitylmv2_datav8.a=2026V0", "pixeltimecalibration_", 
+               "tilealignment_", "tilequality_datav8.a=2026V0",  "tiletimecalibration_", 
+               },
+      .comment = "Geometry (L3 rotation)/mppcID corrections for MC realistic 2026 detector. Should describe 2026 data",
+      .rootfile = string(LOCALDIR) + "/ascii/mcrealisticv8.0-sim-conf17.root"
+    }},
+    // -- v8.1 quasi dead end?
     //    + eventstuffV3
     //    + cablingMap
     {"mcidealv8.1V0", {
@@ -190,6 +225,7 @@ int main(int argc, const char* argv[]) {
 
     {"pixelefficiency_ideal", "Fully efficient for complete pixel detector."},
     {"pixelqualitylm_ideal", "Perfect pixel detector with no deficiencies."},
+    {"pixelqualitylmv2_ideal", "Perfect pixel detector with no deficiencies."},
     {"pixeltimecalibration_ideal", "Pixel time calibration for the entire detector with zero shifts and uncertainties, i.e. no time walk corrections for ideal MC."},
 
     {"pixelalignment_mcidealv8.0V0", "Geometry (L3 rotations) corrections for MC ideal detector "},
@@ -281,6 +317,8 @@ int main(int argc, const char* argv[]) {
       exeV80(jsondir);
     } else if (execute == "v8.1") {
       exeV81(jsondir);
+    } else if (execute == "v8.a") {
+      exeV8a(jsondir, "v8.a=2026V0");
     } else {
       cout << "don't know what to do with " << execute << endl;
       return 0;
@@ -405,15 +443,16 @@ int main(int argc, const char* argv[]) {
         writer.writeAlignmentPayloads(payloaddir, tagLabel, it2, asciiFilename, tagComments[it2], 1, payloadMode);
         writeInitialTag(jsondir, gt, it2, tagComments[it2]);
       }
-      
-      if (string::npos != it2.find("pixelqualitylm_")) {
-        asciiFilename = string(LOCALDIR) + "/tmp-pixelqualitylm-" + tagLabel + ".csv";
-        writer.writePixelQualityLMIdealInput(asciiFilename, payloadMode);
-        writer.writePixelQualityLMPayloads(payloaddir, tagLabel, asciiFilename, tagComments[it2], 1);
+            
+      if (string::npos != it2.find("pixelqualitylmv2_")) {
+        asciiFilename = string(LOCALDIR) + "/tmp-pixelqualitylmv2-" + tagLabel + ".csv";
+        writer.writePixelQualityLMV2IdealInput(asciiFilename, payloadMode);
+        writer.writePixelQualityLMV2Payloads(payloaddir, tagLabel, asciiFilename, tagComments[it2], 1);
         writeInitialTag(jsondir, gt, it2, tagComments[it2]);
         //remove(asciiFilename.c_str());
       }
-      
+
+
       if (string::npos != it2.find("fibrequality_")) {  
         asciiFilename = string(LOCALDIR) + "/tmp-fibrequality-" + tagLabel + ".csv";
         writer.writeFibreQualityIdealInput(asciiFilename, payloadMode);
@@ -702,4 +741,54 @@ void exeV81(string jsondir) {
   cout << "./bin/syncMongo --dir " + jsondir + " --host $DBHOST --sync gt --name datav8.0=2026V0 --deep " << endl;
   cout << "./bin/syncMongo --dir " + jsondir + " --host $DBHOST --sync gt --name mcrealisticv8.0=2026V0 --deep " << endl;
   cout << "./bin/syncMongo --dir " + jsondir + " --host $DBHOST --sync gt --name mcidealv8.0V0 --deep " << endl;
+}
+
+
+// ----------------------------------------------------------------------
+void exeV8a(string jsondir, string gtstub) {
+  cout << "executing v8.a" << endl;
+  string command = "./bin/cdbInitGT -g data" + gtstub + " -j " + jsondir;
+  system(command.c_str());
+  command = "./bin/cdbInitGT -g mcrealistic" + gtstub + " -j " + jsondir;
+  system(command.c_str());
+  command = "./bin/cdbInitGT -g mcideal" + gtstub + " -j " + jsondir;
+  system(command.c_str());
+
+  // -- manually add DF's alignment payload 
+  command = "./bin/cdbRunPayloadWriter -m 2026 -c pixelalignment ";
+  command += "-f ascii/alignment_test2026_v8_swapped_back.root ";
+  command += "-a \"DF alignment from 2026/12/11 (alignment_test2026_v8_swapped_back.root)\" ";
+  command += "-p " + jsondir + "/payloads ";
+  command += "-t data" + gtstub + " -i 9411";
+  system(command.c_str());
+
+  // -- manually add corresponding IOV into tag
+  command = "./bin/cdbInsertIovTag -t pixelalignment_data" + gtstub + " ";
+  command += "-j " + jsondir + " -d " + jsondir + "/payloads/pixelalignment_data" + gtstub + " ";
+  command += "-i 9411";
+  system(command.c_str());
+
+  // -- manually add cabling map payload correcting 2026 swap
+  command = "./bin/cdbRunPayloadWriter -m cablingmap-2026swap -f ascii/cablingMap-ideal.json -p " + jsondir + "/payloads -t data" + gtstub + " -i 9411";
+  system(command.c_str());
+
+  // -- manually add corresponding IOV into tag
+  command = "./bin/cdbInsertIovTag -t cablingmap_data" + gtstub + " ";
+  command += "-j " + jsondir + " -d " + jsondir + "/payloads/cablingmap_data" + gtstub + " ";
+  command += "-i 9411";
+  system(command.c_str());
+
+  // -- summary
+  command = "./bin/cdbSummaryGT -u " + jsondir + " -g mcidealv8.aV0 -d > mcidealv8.aV0.log";
+  system(command.c_str());
+  command = "./bin/cdbSummaryGT -u " + jsondir + " -g datav8.a=2026V0 -d > datav8.a=2026V0.log";
+  system(command.c_str());
+  command = "./bin/cdbSummaryGT -u " + jsondir + " -g mcrealisticv8.a=2026V0 -d > mcrealisticv8.a=2026V0.log";
+  system(command.c_str());
+
+  // -- recommendation how to proceed
+  cout << "now you need to do (make sure DBHOST is set to localhost initially)" << endl;
+  cout << "./bin/syncMongo --dir " + jsondir + " --host $DBHOST --sync gt --name datav8.a=2026V0 --deep " << endl;
+  cout << "./bin/syncMongo --dir " + jsondir + " --host $DBHOST --sync gt --name mcrealisticv8.a=2026V0 --deep " << endl;
+  cout << "./bin/syncMongo --dir " + jsondir + " --host $DBHOST --sync gt --name mcidealv8.aV0 --deep " << endl;
 }
