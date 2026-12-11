@@ -8,6 +8,7 @@
 
 #include "cdbJSON.hh"
 #include "cdbRest.hh"
+#include "calCablingMap.hh"
 #include "calDetSetupV1.hh"
 #include "calEventStuffV1.hh"
 #include "calEventStuffV2.hh"
@@ -18,7 +19,7 @@
 #include "calPixelAlignment.hh"
 #include "calPixelEfficiency.hh"
 #include "calPixelMask.hh"
-#include "calPixelQualityLM.hh"
+#include "calPixelQualityLMV2.hh"
 #include "calPixelTimeCalibration.hh"
 #include "calTileAlignment.hh"
 #include "calTileQuality.hh"
@@ -90,7 +91,8 @@ string wrapComment(const string& text, size_t width = 60, const string& indent =
 // ----------------------------------------------------------------------
 calAbs* getCalClass(string tag, cdbAbs* pDB) {
   calAbs* cal = nullptr;
-  if (tag.find("detconfv1") == 0) {
+  if (tag.find("cablingmap") == 0) cal = new calCablingMap(pDB);
+  else if (tag.find("detconfv1") == 0) {
     cout << "ERROR: detconfv1 is deprecated. Use detsetupv1 instead" << endl;
     return nullptr;
   } else if (tag.find("detsetupv1") == 0) cal = new calDetSetupV1(pDB);
@@ -101,7 +103,8 @@ calAbs* getCalClass(string tag, cdbAbs* pDB) {
   else if (tag.find("fibrequality") == 0) cal = new calFibreQuality(pDB);
   else if (tag.find("mppcalignment") == 0) cal = new calMppcAlignment(pDB);
   else if (tag.find("pixelalignment") == 0) cal = new calPixelAlignment(pDB);
-  else if (tag.find("pixelqualitylm") == 0) cal = new calPixelQualityLM(pDB);
+  else if (tag.find("pixelqualitylmv2_") == 0) cal = new calPixelQualityLMV2(pDB);
+  else if (tag.find("pixelqualitylm_") == 0) cal = new calPixelQualityLMV2(pDB);
   else if (tag.find("pixelefficiency") == 0) cal = new calPixelEfficiency(pDB);
   else if (tag.find("pixelmask") == 0) cal = new calPixelMask(pDB); 
   else if (tag.find("pixeltimecalibration") == 0) cal = new calPixelTimeCalibration(pDB);
@@ -282,9 +285,12 @@ int main(int argc, char* argv[]) {
       }
     }
  
-    if (payloadSize > 0) {
+    if (tag.find("cablingmap") == 0) {
+      cout << "    miscablings: " << payloadSize << endl;
+    } else if (payloadSize > 0) {
       cout << "    detector units: " << payloadSize << endl;
     } 
+
 
     // -- skip the rest in case -n is specified
     if (noPayloads) {
@@ -315,7 +321,6 @@ int main(int argc, char* argv[]) {
         }
       }
 
-      cout << "    size: " << payloadSize << " detector units";
       // -- If multiple IOVs: check all payload sizes are the same
       if (it != iovs.end() && it->second.size() > 1) {
         bool allSame = true;
