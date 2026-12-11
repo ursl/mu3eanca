@@ -27,15 +27,18 @@ void calCablingMap::resetAsicTables() {
 
 // ----------------------------------------------------------------------
 void calCablingMap::buildInverse() {
-  resetAsicTables();
+  for (int type = PIXEL; type <= GENERIC; ++type) {
+    for (unsigned int asicid = 0; asicid < kAsicSlots; ++asicid) {
+      fAsicToGlobal[type][asicid] = static_cast<int>(asicid);
+    }
+  }
   for (const auto& section : fMapConstants) {
     if (section.first < PIXEL || section.first > GENERIC) continue;
     auto& table = fAsicToGlobal[section.first];
     for (const auto& entry : section.second) {
       unsigned int asicid = entry.second.asicid;
       if (asicid >= kAsicSlots) continue;
-      int& slot = table[asicid];
-      if (slot < 0) slot = static_cast<int>(entry.second.globalchipid);
+      table[asicid] = static_cast<int>(entry.second.globalchipid);
     }
   }
 }
@@ -93,7 +96,6 @@ calCablingMap::calCablingMap(cdbAbs *db, string tag) : calAbs(db, tag) {
 // ----------------------------------------------------------------------
 calCablingMap::~calCablingMap() {
   fMapConstants.clear();
-  cout << "this is the end of calPixelCablingMap with tag ->" << fTag << "<-" << endl;
 }
 
 
@@ -207,6 +209,8 @@ string calCablingMap::makeBLOB() {
   for (auto& section : fMapConstants) {
     for (auto& it : section.second) {
       constants a = it.second;
+      // Identity with no link offsets is the buildInverse default. Omit it.
+      if (a.asicid == a.globalchipid && a.links.empty()) continue;
       s << dumpArray(uint2Blob(a.type));
       s << dumpArray(uint2Blob(a.asicid));
       s << dumpArray(uint2Blob(a.globalchipid));

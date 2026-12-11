@@ -9,7 +9,7 @@
 #include <vector>
 
 // ----------------------------------------------------------------------
-// pixel cabling map class
+// cabling map class
 // ----------------------------------------------------------------------
 class calCablingMap : public calAbs {
 public:
@@ -35,7 +35,7 @@ public:
   void printBLOB(std::string, int verbosity = 1) override;
   std::string printBLOBString(std::string blob, int verbosity = 1) override;
 
-  // -- -1: asicid is outside the table or not present in the map
+  // -- -1: asicid is outside the table. After buildInverse, a missing payload entry maps to itself.
   int getPixelGlobalChipID(unsigned int asicid) const;
   unsigned int getPixelASICID(unsigned int globalchipid) const;
 
@@ -68,7 +68,8 @@ private:
   // -- fast asicid access uses fAsicToGlobal
   std::map<int, std::map<unsigned int, constants>> fMapConstants;
 
-  // -- asicid -> globalchipid. 14-bit id, so 16384 slots. -1 means "not in the map".
+  // -- asicid -> globalchipid. 14-bit id, so 16384 slots.
+  // -- Constructors leave -1. buildInverse fills every slot with the identity, then the payload entries.
   static constexpr unsigned int kAsicSlots = 16384;
   std::array<int, kAsicSlots> fAsicToGlobal[4];
 
