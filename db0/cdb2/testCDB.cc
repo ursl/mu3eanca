@@ -683,6 +683,62 @@ int main(int argc, char* argv[]) {
     cpq2->writePayloadToFile(pl2.fHash, ".", pl2);
     cout << "Payload written to " << pl2.fHash << endl;
     cout << "######################################################################" << endl;
+  } else if (29 == mode) {
+    // One Mu3eConditions, chosen with -gt. The lookup is always pixelqualitylmv2_.
+    // An old GT is reached through the pixelqualitylm_XX registration.
+    // moor> ./bin/testCDB -m 29 -gt datav6.3=2025V0 -r 5736 -chipid 1101
+    // moor> ./bin/testCDB -m 29 -gt datav7.1=2026V2 -r 4001 -chipid 1101
+    cout << "Test pixelqualitylmv2 via Mu3eConditions, GT " << gt
+         << " run " << pDC->getRunNumber() << endl;
+    calAbs *cal = pDC->getCalibration("pixelqualitylmv2_");
+    calPixelQualityLMV2 *cpq = dynamic_cast<calPixelQualityLMV2*>(cal);
+    if (!cpq) {
+      cout << "getCalibration(pixelqualitylmv2_) returned no calPixelQualityLMV2" << endl;
+      return 0;
+    }
+    string registered("unset");
+    for (auto it : pDC->getCalibrations()) {
+      if (it.second == cal) {
+        registered = it.first;
+        break;
+      }
+    }
+    cout << "registered tag: " << registered << endl;
+    cout << "class name: " << cpq->getName() << endl;
+    cout << "hash: " << cpq->getHash() << endl;
+    cout << "IOV run: " << cpq->getIovRun() << endl;
+    cout << "chips: " << cpq->getPayloadSize() << endl;
+
+    auto show = [&](unsigned int id) {
+      cout << "chip " << id
+           << " link A/B/C/M "
+           << cpq->getLinkStatus(id, 0) << "/"
+           << cpq->getLinkStatus(id, 1) << "/"
+           << cpq->getLinkStatus(id, 2) << "/"
+           << cpq->getLinkStatus(id, 3)
+           << " ckdivend " << cpq->getCkdivend(id)
+           << " " << cpq->getCkdivend2(id)
+           << " overflow " << cpq->getLVDSOverflowRate(id)
+           << " lvds " << cpq->getLVDSErrorRate(id, 0)
+           << "/" << cpq->getLVDSErrorRate(id, 1)
+           << "/" << cpq->getLVDSErrorRate(id, 2)
+           << "/" << cpq->getLVDSErrorRate(id, 3)
+           << " Good " << cpq->getNpixWithStatus(id, calPixelQualityLMV2::Good)
+           << " Noisy " << cpq->getNpixWithStatus(id, calPixelQualityLMV2::Noisy)
+           << endl;
+    };
+
+    int ichipid = ::stoi(chipid);
+    if (ichipid > 0) show(static_cast<unsigned int>(ichipid));
+
+    cpq->resetIterator();
+    uint32_t id(0);
+    int nprint(0);
+    while (cpq->getNextID(id) && nprint < 5) {
+      if (static_cast<int>(id) == ichipid) continue;
+      show(id);
+      ++nprint;
+    }
   }
   return 0;
 }
