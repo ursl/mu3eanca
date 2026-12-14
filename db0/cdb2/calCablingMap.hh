@@ -51,7 +51,7 @@ public:
   void         readJson(std::string filename);
 
   std::string getSchema() override {return fSchema;}
-  size_t      getPayloadSize() const override {return fMapConstants.size();}
+  size_t      getPayloadSize() const override;
 
 private:
   std::string fCablingMapTag{"cablingmap_"};
@@ -64,7 +64,7 @@ private:
     unsigned int globalchipid;
     std::map<int, int> links;
   };
-  // -- keyed by globalchipid, one inner map per TYPE
+  // -- keyed by TYPE, then keyed by globalchipid
   // -- fast asicid access uses fAsicToGlobal
   std::map<int, std::map<unsigned int, constants>> fMapConstants;
 

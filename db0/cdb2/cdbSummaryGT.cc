@@ -299,7 +299,7 @@ int main(int argc, char* argv[]) {
       continue;
     }
 
-    if (payloadSize > 0) {
+    if (payloadSize > 0 || (string::npos != tag.find("cablingmap_"))) {
       // Default verbosity matches cdbPrintPayload, which prints the whole BLOB.
       if (dump && it != iovs.end()) {
         int dumpVerbose = verbose > 0 ? verbose : 10000;

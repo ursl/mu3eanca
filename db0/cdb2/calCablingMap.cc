@@ -25,6 +25,16 @@ void calCablingMap::resetAsicTables() {
   for (int type = PIXEL; type <= GENERIC; ++type) fAsicToGlobal[type].fill(-1);
 }
 
+
+// ----------------------------------------------------------------------
+size_t calCablingMap::getPayloadSize() const {
+  size_t size = 0;
+  for (const auto& section : fMapConstants) {
+    size += section.second.size();
+  }
+  return size;
+}
+
 // ----------------------------------------------------------------------
 void calCablingMap::buildInverse() {
   for (int type = PIXEL; type <= GENERIC; ++type) {
