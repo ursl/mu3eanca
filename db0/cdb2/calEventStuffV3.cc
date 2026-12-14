@@ -214,10 +214,29 @@ void calEventStuffV3::readBLOB(vector<char>::iterator& it, constants& c) {
 
 
 // ----------------------------------------------------------------------
+// "eventstuffv2_" does not occur inside "eventstuffv3_" (the next character is "3").
+// V3's schema contains ull_startframedata as well, so the V3 marker is tested first.
+int calEventStuffV3::eventStuffPayloadVersion(const string& schema, const string& hash) const {
+  if (string::npos != hash.find("eventstuffv3_")) return 3;
+  if (string::npos != hash.find("eventstuffv2_")) return 2;
+  if (string::npos != schema.find("ull_n_ts")) return 3;
+  if (string::npos != schema.find("ull_startframedata")) return 2;
+  return 3;
+}
+
+
+// ----------------------------------------------------------------------
 void calEventStuffV3::calculate(string hash) {
+  const payload& pl = fTagIOVPayloadMap[hash];
+  int version = eventStuffPayloadVersion(pl.fSchema, hash);
+  if (version == 2) {
+    calculate2(hash);
+    return;
+  }
+
   if (fVerbose > 0) cout << "calEventStuffV3::calculate() with "
        << "fHash ->" << hash << "<-";
-  string spl = fTagIOVPayloadMap[hash].fBLOB;
+  string spl = pl.fBLOB;
 
   std::vector<char> buffer(spl.begin(), spl.end());
   std::vector<char>::iterator ibuffer = buffer.begin();
@@ -231,12 +250,124 @@ void calEventStuffV3::calculate(string hash) {
 
 
 // ----------------------------------------------------------------------
+// The twelve frame fields are the whole V2 record. Everything V3 added
+// (counts, DAQ, magnet, beam, reserve) stays at the constants defaults.
+void calEventStuffV3::calculate2(string hash) {
+  if (fVerbose > 0) cout << "calEventStuffV3::calculate2() with "
+       << "fHash ->" << hash << "<-";
+  string spl = fTagIOVPayloadMap[hash].fBLOB;
+
+  std::vector<char> buffer(spl.begin(), spl.end());
+  std::vector<char>::iterator ibuffer = buffer.begin();
+
+  unsigned int header = blob2UnsignedInt(getData(ibuffer));
+  if (fVerbose > 0) cout << " header: " << hex << header << dec << " BLOB size: " << buffer.size() << endl;
+
+  fIovRun = runFromHash(hash);
+  fConstants = constants{};
+  fConstants.eventData.startFrameData = blob2Uint64(getData(ibuffer));
+  fConstants.eventData.endFrameData = blob2Uint64(getData(ibuffer));
+  fConstants.eventData.firstFrameWithFEBProblems = blob2Uint64(getData(ibuffer));
+
+  fConstants.pixelData.startFrameGoodData = blob2Uint64(getData(ibuffer));
+  fConstants.pixelData.endFrameGoodData = blob2Uint64(getData(ibuffer));
+  fConstants.pixelData.firstFrameWithFEBUnsortedHitData = blob2Uint64(getData(ibuffer));
+
+  fConstants.tileData.startFrameGoodData = blob2Uint64(getData(ibuffer));
+  fConstants.tileData.endFrameGoodData = blob2Uint64(getData(ibuffer));
+  fConstants.tileData.firstFrameWithFEBUnsortedHitData = blob2Uint64(getData(ibuffer));
+
+  fConstants.fibreData.startFrameGoodData = blob2Uint64(getData(ibuffer));
+  fConstants.fibreData.endFrameGoodData = blob2Uint64(getData(ibuffer));
+  fConstants.fibreData.firstFrameWithFEBUnsortedHitData = blob2Uint64(getData(ibuffer));
+}
+
+
+// ----------------------------------------------------------------------
 void calEventStuffV3::printBLOB(std::string sblob, int verbosity) {
   cout << printBLOBString(sblob, verbosity) << endl;
 }
 
+
+// ----------------------------------------------------------------------
+string calEventStuffV3::printBLOBString2(std::string sblob, int verbosity) const {
+  stringstream ss;
+
+  std::vector<char> buffer(sblob.begin(), sblob.end());
+  std::vector<char>::iterator ibuffer = buffer.begin();
+
+  unsigned int header = blob2UnsignedInt(getData(ibuffer));
+  ss << "calEventStuffV3::printBLOB(string) v2 layout" << endl;
+  ss << "   header: " << hex << header << dec << "   BLOB size: " << buffer.size() << endl;
+
+  if (0 == verbosity) return ss.str();
+
+  uint64_t firstEventframe = blob2Uint64(getData(ibuffer));
+  uint64_t lastEventframe = blob2Uint64(getData(ibuffer));
+  uint64_t firstframewithfebproblems = blob2Uint64(getData(ibuffer));
+
+  uint64_t startPixelframe = blob2Uint64(getData(ibuffer));
+  uint64_t endPixelframe = blob2Uint64(getData(ibuffer));
+  uint64_t firstFrameWithFEBUnsortedHitDataPixel = blob2Uint64(getData(ibuffer));
+
+  uint64_t startTileframe = blob2Uint64(getData(ibuffer));
+  uint64_t endTileframe = blob2Uint64(getData(ibuffer));
+  uint64_t firstFrameWithFEBUnsortedHitDataTile = blob2Uint64(getData(ibuffer));
+
+  uint64_t startFibreframe = blob2Uint64(getData(ibuffer));
+  uint64_t endFibreframe = blob2Uint64(getData(ibuffer));
+  uint64_t firstFrameWithFEBUnsortedHitDataFibre = blob2Uint64(getData(ibuffer));
+
+  ss << "eventdata "  << endl
+     << "  .startframedata                   = " << setw(22) << setfill(' ') << firstEventframe << " "
+     <<  hex << "0x" << setw(16) << setfill('0') << firstEventframe << dec << endl
+     << "  .endframedata                     = " << setw(22) << setfill(' ') << lastEventframe << " "
+     <<  hex << "0x" << setw(16) << setfill('0') << lastEventframe << dec << endl
+     << "  .firstframewithfebproblems        = " << setw(22) << setfill(' ') << firstframewithfebproblems << " "
+     <<  hex << "0x" << setw(16) << setfill('0') << firstframewithfebproblems << dec << endl
+     << endl;
+  ss << "pixeldata"  << endl
+     << "  .startframegooddata               = " << setw(22) << setfill(' ') << startPixelframe << " "
+     <<  hex << "0x" << setw(16) << setfill('0') << startPixelframe << dec << endl
+     << "  .endframegooddata                 = " << setw(22) << setfill(' ') << endPixelframe << " "
+     <<  hex << "0x" << setw(16) << setfill('0') << endPixelframe << dec << endl
+     << "  .firstframewithfebunsortedhitdata = " << setw(22) << setfill(' ') << firstFrameWithFEBUnsortedHitDataPixel << " "
+     <<  hex << "0x" << setw(16) << setfill('0') << firstFrameWithFEBUnsortedHitDataPixel << dec << endl
+     << endl;
+  ss << "tiledata"  << endl
+     << "  .startframegooddata               = " << setw(22) << setfill(' ') << startTileframe << " "
+     <<  hex << "0x" << setw(16) << setfill('0') << startTileframe << dec << endl
+     << "  .endframegooddata                 = " << setw(22) << setfill(' ') << endTileframe << " "
+     <<  hex << "0x" << setw(16) << setfill('0') << endTileframe << dec << endl
+     << "  .firstframewithfebunsortedhitdata = " << setw(22) << setfill(' ') << firstFrameWithFEBUnsortedHitDataTile << " "
+     <<  hex << "0x" << setw(16) << setfill('0') << firstFrameWithFEBUnsortedHitDataTile << dec << endl
+     << endl;
+  ss << "fibredata"  << endl
+     << "  .startframegooddata               = " << setw(22) << setfill(' ') << startFibreframe << " "
+     <<  hex << "0x" << setw(16) << setfill('0') << startFibreframe << dec << endl
+     << "  .endframegooddata                 = " << setw(22) << setfill(' ') << endFibreframe << " "
+     <<  hex << "0x" << setw(16) << setfill('0') << endFibreframe << dec << endl
+     << "  .firstframewithfebunsortedhitdata = " << setw(22) << setfill(' ') << firstFrameWithFEBUnsortedHitDataFibre << " "
+     <<  hex << "0x" << setw(16) << setfill('0') << firstFrameWithFEBUnsortedHitDataFibre << dec << endl
+     << endl;
+  return ss.str();
+}
+
 // ----------------------------------------------------------------------
 string calEventStuffV3::printBLOBString(std::string sblob, int verbosity) {
+  // The blob carries no layout flag. A stored payload with the same bytes
+  // supplies the schema and hash. makeBLOB() writes the V3 layout, so it
+  // does not match an old payload and stays on the printer below.
+  for (const auto& it : fTagIOVPayloadMap) {
+    if (it.second.fBLOB != sblob) continue;
+    if (2 == eventStuffPayloadVersion(it.second.fSchema, it.first)) {
+      return printBLOBString2(sblob, verbosity);
+    }
+    break;
+  }
+  // A blob that was not stored (makeBLOB2) is the header plus twelve uint64s.
+  if (sblob.size() == 13 * 8) return printBLOBString2(sblob, verbosity);
+
   stringstream ss;
 
   std::vector<char> buffer(sblob.begin(), sblob.end());
@@ -403,6 +534,36 @@ string calEventStuffV3::makeBLOB() {
   for (int i = 0; i < fConstants.reserveData.nDouble; ++i) {
     dbl(i < static_cast<int>(fConstants.reserveData.double_values.size()) ? fConstants.reserveData.double_values[i] : 0.0);
   }
+  return s.str();
+}
+
+
+// ----------------------------------------------------------------------
+string calEventStuffV3::getSchema2() const {
+  return "eventdata.(ull_startframedata,ull_endframedata,ull_firstframewithfebproblems)"
+         ",pixeldata.(ull_startframegooddata,ull_endframegooddata,ull_firstframewithfebunsortedhitdata)"
+         ",tiledata.(ull_startframegooddata,ull_endframegooddata,ull_firstframewithfebunsortedhitdata)"
+         ",fibredata.(ull_startframegooddata,ull_endframegooddata,ull_firstframewithfebunsortedhitdata)";
+}
+
+
+// ----------------------------------------------------------------------
+string calEventStuffV3::makeBLOB2() const {
+  stringstream s;
+  auto u64 = [&](uint64_t v) { s << dumpArray(uint642Blob(v)); };
+  s << dumpArray(uint2Blob(0xdeadface));
+  u64(fConstants.eventData.startFrameData);
+  u64(fConstants.eventData.endFrameData);
+  u64(fConstants.eventData.firstFrameWithFEBProblems);
+  u64(fConstants.pixelData.startFrameGoodData);
+  u64(fConstants.pixelData.endFrameGoodData);
+  u64(fConstants.pixelData.firstFrameWithFEBUnsortedHitData);
+  u64(fConstants.tileData.startFrameGoodData);
+  u64(fConstants.tileData.endFrameGoodData);
+  u64(fConstants.tileData.firstFrameWithFEBUnsortedHitData);
+  u64(fConstants.fibreData.startFrameGoodData);
+  u64(fConstants.fibreData.endFrameGoodData);
+  u64(fConstants.fibreData.firstFrameWithFEBUnsortedHitData);
   return s.str();
 }
 

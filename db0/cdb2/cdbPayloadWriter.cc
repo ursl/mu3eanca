@@ -25,7 +25,6 @@
 #include "calDetSetupV1.hh"
 #include "calCablingMap.hh"
 #include "calEventStuffV1.hh"
-#include "calEventStuffV2.hh"
 #include "calEventStuffV3.hh"
 #include "calFibreAlignment.hh"
 #include "calFibreQuality.hh"
@@ -1501,14 +1500,14 @@ void cdbPayloadWriter::writeEventStuffV2Payloads(string payloaddir, string gt, s
   cout << "  filename: " << filename << endl;
   cout << "  annotation: " << annotation << endl;
   cout << "  iov: " << iov << endl;
-  calEventStuffV2 *ces = new calEventStuffV2();
+  calEventStuffV3 *ces = new calEventStuffV3();
   ces->readJSON(filename);
   string hash = "tag_eventstuffv2_" + gt + "_iov_" + to_string(iov);
   payload pl;
   pl.fHash = hash;
   pl.fComment = annotation;
-  pl.fSchema  = ces->getSchema();
-  pl.fBLOB = ces->makeBLOB();
+  pl.fSchema  = ces->getSchema2();
+  pl.fBLOB = ces->makeBLOB2();
   ces->writePayloadToFile(hash, payloaddir, pl);
   cout << "   ->cdbWritePayload> writing IOV " << iov << " with " << hash << " and schema " << pl.fSchema << endl;
   delete ces;

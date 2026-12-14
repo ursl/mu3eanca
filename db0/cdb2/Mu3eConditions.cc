@@ -73,8 +73,8 @@ Mu3eConditions::Mu3eConditions(std::string gt, cdbAbs *db) : fDB(db), fGT(gt) {
   cal = createClass("detsetupv1_");
   if (cal) cal->setVerbosity(verbose);
 
-  cal = createClass("eventstuffv2_");
-  if (cal) cal->setVerbosity(verbose);
+  //cal = createClass("eventstuffv2_");
+  //if (cal) cal->setVerbosity(verbose);
 
   cal = createClass("eventstuffv3_");
   if (cal) cal->setVerbosity(verbose);
@@ -123,7 +123,10 @@ calAbs* Mu3eConditions::createClass(string name) {
     name = "pixelqualitylmv2_";
     cout << "Mu3eConditions::createClass> INFO: pixelqualitylm_ is deprecated, using pixelqualitylmv2_ instead" << endl;
   }
-  // -- FIXME also for eventStuffV3 new class for old tag!
+  if (name == "eventstuffv2_") {
+    name = "eventstuffv3_";
+    cout << "Mu3eConditions::createClass> INFO: eventstuffv2_ is deprecated, using eventstuffv3_ instead" << endl;
+  }
 
   string tag("nada");
   for (auto it : fTags) {
@@ -145,6 +148,19 @@ calAbs* Mu3eConditions::createClass(string name) {
         tag = it;
         cout << "Mu3eConditions::createClass> INFO: no pixelqualitylmv2_ in GT " << fGT
              << ", registering " << tag << " as calPixelQualityLMV2" << endl;
+        break;
+      }
+    }
+  }
+
+  // -- old GT: eventstuffv2_XX is present, eventstuffv3_ is not.
+  //    "eventstuffv2_" does not match a v3 tag: the character after "v" is "2".
+  if ((string::npos != tag.find("nada")) && (name == "eventstuffv3_")) {
+    for (auto it : fTags) {
+      if (string::npos != it.find("eventstuffv2_")) {
+        tag = it;
+        cout << "Mu3eConditions::createClass> INFO: no eventstuffv3_ in GT " << fGT
+             << ", registering " << tag << " as calEventStuffV3" << endl;
         break;
       }
     }
@@ -263,7 +279,8 @@ vector<string> Mu3eConditions::getTags(string filter) {
 // ----------------------------------------------------------------------
 calAbs* Mu3eConditions::getCalibration(std::string name) {
   // -- pixelqualitylmv2_ falls back to a registered pixelqualitylm_XX key.
-  //    A v2 key wins when both are present. The "_" keeps the two names apart.
+  //    eventstuffv3_ falls back to a registered eventstuffv2_XX key.
+  //    The new key wins when both are present. The "_" keeps the two names apart.
   calAbs *legacy(0);
   for (auto it: fCalibrations) {
     if (fVerbose > 10) cout << "  Mu3eConditions::getCalibration> looking at " << it.first << endl;
@@ -271,9 +288,16 @@ calAbs* Mu3eConditions::getCalibration(std::string name) {
     if ((name == "pixelqualitylmv2_") && (string::npos != it.first.find("pixelqualitylm_"))) {
       legacy = it.second;
     }
+    if ((name == "eventstuffv3_") && (string::npos != it.first.find("eventstuffv2_"))) {
+      legacy = it.second;
+    }
   }
   if (legacy) {
-    cout << "Mu3eConditions::getCalibration> INFO: pixelqualitylmv2_ not registered, using pixelqualitylm_" << endl;
+    if (name == "eventstuffv3_") {
+      cout << "Mu3eConditions::getCalibration> INFO: eventstuffv3_ not registered, using eventstuffv2_" << endl;
+    } else {
+      cout << "Mu3eConditions::getCalibration> INFO: pixelqualitylmv2_ not registered, using pixelqualitylm_" << endl;
+    }
     return legacy;
   }
   return 0;

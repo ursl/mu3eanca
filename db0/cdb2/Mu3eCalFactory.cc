@@ -4,7 +4,6 @@
 #include "calDetSetupV1.hh"
 #include "calCablingMap.hh"
 #include "calEventStuffV1.hh"
-#include "calEventStuffV2.hh"
 #include "calEventStuffV3.hh"
 #include "calFibreAlignment.hh"
 #include "calFibreQuality.hh"
@@ -92,8 +91,8 @@ calAbs* Mu3eCalFactory::createClassWithDB(string name, string tag, cdbAbs *db) {
   } else if (name.find("eventstuffv1_") != string::npos)  {
     a = new calEventStuffV1(db, tag);
   } else if (name.find("eventstuffv2_") != string::npos)  {
-    // -- FIXME new class for old tag!
-    a = new calEventStuffV2(db, tag);
+    // -- NB: new class for old tag!
+    a = new calEventStuffV3(db, tag);
   } else if (name.find("eventstuffv3_") != string::npos)  {
     a = new calEventStuffV3(db, tag);
   } else if (name.find("fibrealignment_") != string::npos) {
@@ -151,8 +150,8 @@ calAbs* Mu3eCalFactory::createClassFromFile(string hash, string dir) {
   } else if (hash.find("eventstuffv1_") != string::npos)  {
     a = new calEventStuffV1();
   } else if (hash.find("eventstuffv2_") != string::npos)  {
-    // -- FIXME new class for old tag!
-    a = new calEventStuffV2();
+    // -- NB: new class for old tag!
+    a = new calEventStuffV3();
   } else if (hash.find("eventstuffv3_") != string::npos)  {
     a = new calEventStuffV3();
   } else if (hash.find("fibrealignment_") != string::npos) {

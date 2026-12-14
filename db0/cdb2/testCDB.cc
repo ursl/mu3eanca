@@ -17,7 +17,6 @@
 #include "calMppcAlignment.hh"
 #include "calDetSetupV1.hh"
 #include "calEventStuffV1.hh"
-#include "calEventStuffV2.hh"
 #include "calEventStuffV3.hh"
 
 #include "calPixelQualityLM.hh"
@@ -520,14 +519,14 @@ int main(int argc, char* argv[]) {
     } 
   } else if (23 == mode) {
       cout << "Test event stuff V2" << endl;
-      calEventStuffV2 *ces = new calEventStuffV2();
+      calEventStuffV3 *ces = new calEventStuffV3();
       ces->readJSON("/Users/ursl/data/mu3e/run2025/raw/run04756.mid.lz4.json");
-      string sblob = ces->makeBLOB();
+      string sblob = ces->makeBLOB2();
       ces->printBLOB(sblob, 1000);
       payload pl;
       pl.fHash = "tag_eventstuffv2_datav6.9=2025V0_iov_4756";
       pl.fComment = "test run 4756";
-      pl.fSchema = ces->getSchema();
+      pl.fSchema = ces->getSchema2();
       pl.fBLOB = sblob;
       cout << "######################################################################" << endl;
       cout << "### createPayload" << endl;
@@ -571,7 +570,7 @@ int main(int argc, char* argv[]) {
     // moor>./bin/testCDB -m 25 -gt datav6.9=2025V0 -r 4756
     // moor>./bin/testCDB -m 25 -gt datav6.9=2025V0 -r 4757
     cout << "Test event stuff V2" << endl;
-    calEventStuffV2* ces = dynamic_cast<calEventStuffV2*>(pDC->getCalibration("eventstuffv2_"));
+    calEventStuffV3* ces = dynamic_cast<calEventStuffV3*>(pDC->getCalibration("eventstuffv3_"));
     cout << "is valid? for run 4756 ->" << ces->isValid(4756) << "<- and for run 4757 ->" << ces->isValid(4757) << "<-"  
          << endl;
     cout << "IOV run ->" << ces->getIovRun() << "<-" << endl;

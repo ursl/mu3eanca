@@ -99,9 +99,14 @@ public:
   const std::vector<double>& reserveDoubleValues() {return fConstants.reserveData.double_values;}
 
   std::string getName() override {return fEventStuffTag;}
+  // 2 = eventstuffv2_, 3 = eventstuffv3_. Hash first, schema when the hash has neither name.
+  int         eventStuffPayloadVersion(const std::string& schema, const std::string& hash) const;
   void        calculate(std::string hash) override;
 
   std::string makeBLOB() override;
+  // -- eventstuffv2_ record: the twelve frame fields, and that schema
+  std::string makeBLOB2() const;
+  std::string getSchema2() const;
   // -- verbosity = -1 (all), 0 (no elements), n (n elements)
   void printBLOB(std::string, int verbosity = -1) override;
   std::string printBLOBString(std::string blob, int verbosity = -1) override;
@@ -180,6 +185,9 @@ private:
     } reserveData;
   };
 
+  // -- eventstuffv2_ payload, filled into the V3 constants. V3-only fields keep their defaults.
+  void calculate2(std::string hash);
+  std::string printBLOBString2(std::string blob, int verbosity) const;
   void readBLOB(std::vector<char>::iterator& it, constants& c);
 
   std::string fSchema{
