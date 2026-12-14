@@ -2379,7 +2379,7 @@ void cdbPayloadWriter::writeDetSetupV1IdealInput(string filename, string annotat
   det["detector"] = all["detector"];
 
   if (string::npos != annotation.find("MagnetOn")) {
-    det["detector"]["magnet"]["field"]["strength"] = -1.0;
+    det["detector"]["magnet"]["field"]["strength"] = 1.0;
   } else {
     det["detector"]["magnet"]["field"]["strength"] = 0.0;
   }

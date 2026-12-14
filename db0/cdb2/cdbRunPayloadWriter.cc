@@ -22,17 +22,21 @@ using namespace std;
 //
 // Usage examples
 // ./bin/cdbRunPayloadWriter -m 2025 -c fibrealignment -f ascii/mu3e_alignment_mcidealv6.5.root -a "as installed in 2025" -p ~/data/mu3e/cdb/payloads -g datav6.5=2025V1
-// ./bin/cdbRunPayloadWriter -t datav6.9=2025V0 -a "all frames with perfect data for all subsystems" -p payloads -d /Users/ursl/data/mu3e/run2025/rawv2 -r 1 -c eventstuffv2
+// ./bin/cdbRunPayloadWriter -t datav6.9=2025V0 -a "all frames with perfect data for all subsystems" -p payloads -d /Users/ursl/data/mu3e/run2025/rawv2 -i 1 -c eventstuffv2
 //
 // ./bin/cdbRunPayloadWriter -m eventstuffv2-ideal -f eventstuff-ideal-test.json
-// ./bin/cdbRunPayloadWriter -c eventstuffv2 -a "ideal tag, for inclusion of skipped header bug for pixels" -t mcidealv6.9 -r 1 
+// ./bin/cdbRunPayloadWriter -c eventstuffv2 -a "ideal tag, for inclusion of skipped header bug for pixels" -t mcidealv6.9 -i 1 
 // ./bin/cdbRunPayloadWriter -c eventstuffv2 -d ~/data/mu3e/run2025/rawv2 -a "includes skipped header bug for pixels, but nothing on fibres of tiles" -t datav6.9=2025V0 
 // 
-// ./bin/cdbRunPayloadWriter -m pixelmask-ideal -a "ideal tag, for completeness only" -t mcidealv6.9 -r 1
+// ./bin/cdbRunPayloadWriter -m pixelmask-ideal -a "ideal tag, for completeness only" -t mcidealv6.9 -i 1
 // 
 // ./bin/cdbRunPayloadWriter -m cablingmap-ideal -f ascii/cablingMap-ideal.json  -a "nothing to be swapped"
 // ./bin/cdbRunPayloadWriter -c cablingmap -f ascii/cablingMap-ideal.json -p payloads -a "ideal cabling map for 2026 with all subsystems" -t datav8.a=2026V0 -i 1
 // ./bin/cdbRunPayloadWriter -m cablingmap-2026swap -f ascii/cablingMap-ideal.json -p payloads -a "2026 cabling map with sensor id swap" -t datav8.a=2026V0 -i 1
+// 
+// ./bin/cdbRunPayloadWriter -m detsetupv1-ideal -f ascii/mcrealisticv8.0-sim-conf17.root -a "detsetupv1-v8.a-MagnetOn"
+// ./bin/cdbRunPayloadWriter -m detsetupv1-ideal -f ascii/mcrealisticv8.0-sim-conf17.root -a "detsetupv1-v8.a-MagnetOff"
+// ./bin/cdbRunPayloadWriter -c detsetupv1 -f ascii/detector-detsetupv1-v8.a-MagnetOff.json -t datav8.a=2026V0 -i 1 -a "Magnet off initially"
 // ----------------------------------------------------------------------
 
 
@@ -47,7 +51,6 @@ int main(int argc, const char* argv[]) {
   string inputfiledir("unset");
   string annotation("unset");
   string payloaddir(".");
-  int run(1);
   int iov(1);
   
   for (int i = 0; i < argc; i++) {
@@ -57,7 +60,6 @@ int main(int argc, const char* argv[]) {
     if (!strcmp(argv[i], "-i")) {  iov = atoi(argv[++i]);  }
     if (!strcmp(argv[i], "-m")) {  mode = argv[++i];  }
     if (!strcmp(argv[i], "-p")) {  payloaddir = argv[++i];  }
-    if (!strcmp(argv[i], "-r")) {  run = atoi(argv[++i]);  }
     if (!strcmp(argv[i], "-t")) {  tagname = argv[++i];  }
     if (!strcmp(argv[i], "-u")) {  uri = argv[++i];  }
   }
@@ -130,23 +132,23 @@ int main(int argc, const char* argv[]) {
     return 0;
   }
   
-  // -- pixelmask
+  // -- pixelmask. -i 1 (the default) writes the ideal payload; a larger -i writes that IOV from -d.
   if (mode.find("pixelmask") != string::npos) {
-    if (run > 1 && inputfiledir == "unset") {
+    if (iov > 1 && inputfiledir == "unset") {
       cout << "Error: inputfiledir is unset" << endl;
-      cout << "Usage: cdbRunPayloadWriter -u <CDBPATH> -m pixelmask -d <inputfiledir>" << endl;
+      cout << "Usage: cdbRunPayloadWriter -u <CDBPATH> -m pixelmask -d <inputfiledir> -i <iov>" << endl;
       return 0;
     }
     if (uri == "unset") {
       cout << "Error: uri is unset" << endl;
-      cout << "Usage: cdbRunPayloadWriter -u <CDBPATH> -m pixelmask -d <inputfiledir>" << endl;
+      cout << "Usage: cdbRunPayloadWriter -u <CDBPATH> -m pixelmask -d <inputfiledir> -i <iov>" << endl;
       return 0;
     }
-    if (run == 1) {
+    if (iov == 1) {
       writer.writePixelMaskIdealPayload(uri+"/payloads/", tagname, annotation, mode);
      return 0;
     } else {
-      writer.writePixelMaskPayloads(uri+"/payloads/", tagname, inputfiledir, annotation, run);
+      writer.writePixelMaskPayloads(uri+"/payloads/", tagname, inputfiledir, annotation, iov);
       return 0;
     }
   }
@@ -174,8 +176,8 @@ int main(int argc, const char* argv[]) {
     cout << "   tagname: " << tagname << endl;
     cout << "   filename: " << filename << endl;
     cout << "   annotation: " << annotation << endl;
-    cout << "   run: " << run << endl;
-    writer.writeEventStuffV2Payloads(uri+"/payloads/", tagname, filename, annotation, run);
+    cout << "   iov: " << iov << endl;
+    writer.writeEventStuffV2Payloads(uri+"/payloads/", tagname, filename, annotation, iov);
     return 0;
   }
 
@@ -202,8 +204,8 @@ int main(int argc, const char* argv[]) {
     cout << "   tagname: " << tagname << endl;
     cout << "   filename: " << filename << endl;
     cout << "   annotation: " << annotation << endl;
-    cout << "   run: " << run << endl;
-    writer.writeEventStuffV3Payloads(uri+"/payloads/", tagname, filename, annotation, run);
+    cout << "   iov: " << iov << endl;
+    writer.writeEventStuffV3Payloads(uri+"/payloads/", tagname, filename, annotation, iov);
     return 0;
   }
 

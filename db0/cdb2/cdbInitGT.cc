@@ -73,11 +73,11 @@ int main(int argc, const char* argv[]) {
   // -- global tags
   // ----------------------------------------------------------------------
   map<string, structGT> iniStructGT = {
-    // -- v8.a
+    // -- v9.0
     //    + pixelQualityLMV2
     //    + cabling swap active, hence aligned geometry back to "proper" places as described by global chipID
-    {"mcidealv8.aV0", {
-      .gt = "mcidealv8.aV0",
+    {"mcidealv9.0V0", {
+      .gt = "mcidealv9.0V0",
       .tags = {"cablingmap_ideal", "detsetupv1_ideal", "eventstuffv3_ideal", 
                "fibrealignment_", "fibrequality_ideal",
                "mppcalignment_", 
@@ -86,8 +86,8 @@ int main(int argc, const char* argv[]) {
       .comment = "Geometry (L3 rotations)/mppcID corrections for MC ideal (=complete) detector. No deficiencies, all 100% efficient",
       .rootfile = string(LOCALDIR) + "/ascii/mcidealv8.0-sim-beam.root"
     }},
-    {"datav8.a=2026V0", {
-      .gt = "datav8.a=2026V0",
+    {"datav9.0=2026V0", {
+      .gt = "datav9.0=2026V0",
       .tags = {"cablingmap_", "detsetupv1_", "eventstuffv3_datav7.1=2026V0", 
                "fibrealignment_", "fibrequality_", 
                "mppcalignment_",    
@@ -96,13 +96,13 @@ int main(int argc, const char* argv[]) {
       .comment = "Sensor geometry + cabling swaps + DF alignment retro-swapped + mppcID correction for 2026 detector",
       .rootfile = string(LOCALDIR) + "/ascii/correctedAlignment2026Final.root"
     }}, 
-    {"mcrealisticv8.a=2026V0", {
-      .gt = "mcrealisticv8.a=2026V0",
+    {"mcrealisticv9.0=2026V0", {
+      .gt = "mcrealisticv9=2026V0",
       .tags = {"cablingmap_ideal", "detsetupv1_", "eventstuffv3_datav7.1=2026V0", 
-               "fibrealignment_", "fibrequality_datav8.a=2026V0", 
+               "fibrealignment_", "fibrequality_datav9.0=2026V0", 
                "mppcalignment_", 
-               "pixelalignment_", "pixelefficiency_datav8.a=2026V0", "pixelqualitylmv2_datav8.a=2026V0", "pixeltimecalibration_", 
-               "tilealignment_", "tilequality_datav8.a=2026V0",  "tiletimecalibration_", 
+               "pixelalignment_", "pixelefficiency_datav9.0=2026V0", "pixelqualitylmv2_datav9.0=2026V0", "pixeltimecalibration_", 
+               "tilealignment_", "tilequality_datav9.0=2026V0",  "tiletimecalibration_", 
                },
       .comment = "Geometry (L3 rotation)/mppcID corrections for MC realistic 2026 detector. Should describe 2026 data",
       .rootfile = string(LOCALDIR) + "/ascii/mcrealisticv8.0-sim-conf17.root"
