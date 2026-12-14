@@ -341,16 +341,15 @@ void calTileTimeCalibration::readJSON(string filename) {
        << " channels" << endl;
 
   // -- print stuff
-  for (auto it: fMapConstants) {
-    cout << "calTileTimeCalibration::readJSON> id: " << it.first << endl;
-    for (unsigned int i = 0; i < it.second.dnl_corrected_time_fraction.size(); i++) {
-      cout << "calTileTimeCalibration::readJSON> dnl_corrected_time_fraction[" << i << "]: " << it.second.dnl_corrected_time_fraction[i] << endl;
-    }
-    cout << "calTileTimeCalibration::readJSON> timeAlignment_offset_ns: " << it.second.timeAlignment_offset_ns << endl;
-    for (unsigned int i = 0; i < it.second.timeWalk_correction_ns.size(); i++) {
-      cout << "calTileTimeCalibration::readJSON> timeWalk[" << i << "] energy="
-           << it.second.timeWalk_correction_energy[i]
-           << " correction_ns=" << it.second.timeWalk_correction_ns[i] << endl;
+  if (0) {
+    for (auto it: fMapConstants) {
+      cout << "calTileTimeCalibration::readJSON> id: " << it.first << endl;
+      cout << "calTileTimeCalibration::readJSON> timeAlignment_offset_ns: " << it.second.timeAlignment_offset_ns << endl;
+      for (unsigned int i = 0; i < it.second.timeWalk_correction_ns.size(); i++) {
+        cout << "calTileTimeCalibration::readJSON> timeWalk[" << i << "] energy="
+             << it.second.timeWalk_correction_energy[i]
+             << " correction_ns=" << it.second.timeWalk_correction_ns[i] << endl;
+      }
     }
   }
   fMapConstantsIt = fMapConstants.begin();
