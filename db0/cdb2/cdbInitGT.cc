@@ -70,6 +70,7 @@ struct structGT {
   vector<string> tags;
   string comment;
   string rootfile;
+  map<string, string> inputFiles;
 };
 
 
@@ -91,8 +92,9 @@ int main(int argc, const char* argv[]) {
                "mppcalignment_", 
                "pixelalignment_", "pixelqualitylmv2_ideal", "pixelefficiency_ideal", "pixeltimecalibration_ideal", 
                "tilealignment_", "tilequality_ideal", "tiletimecalibration_ideal"},
-      .comment = "Geometry (L3 rotations)/mppcID corrections for MC ideal (=complete) detector. No deficiencies, all 100% efficient",
-      .rootfile = string(LOCALDIR) + "/ascii/mcidealv8.0-sim-beam.root"
+      .comment = "Baseline for BVR 2027. No deficiencies, all 100% efficient",
+      .rootfile = string(LOCALDIR) + "/ascii/mcidealv8.0-sim-beam.root",
+      .inputFiles = {{"detsetupv1", string(LOCALDIR) + "/ascii/detector-detsetupv1-v9.0-MagnetOn.json"}}
     }},
     {"datav9.0=2026V0", {
       .gt = "datav9.0=2026V0",
@@ -101,8 +103,9 @@ int main(int argc, const char* argv[]) {
                "mppcalignment_",    
                "pixelalignment_", "pixelqualitylmv2_", "pixelefficiency_", "pixeltimecalibration_", 
                "tilealignment_", "tilequality_", "tiletimecalibration_"},
-      .comment = "Sensor geometry + cabling swaps + DF alignment retro-swapped + mppcID correction for 2026 detector",
-      .rootfile = string(LOCALDIR) + "/ascii/correctedAlignment2026Final.root"
+      .comment = "Baseline for BVR 2027, with swapped sensor IDs. DF alignment retro-swapped. Back to MC ideal geometry for start. pixelQualityLMV2, cablingMap, and eventstuffv3",
+      .rootfile = string(LOCALDIR) + "/ascii/mcidealv8.0-sim-beam.root",
+      .inputFiles = {{"detsetupv1", string(LOCALDIR) + "/ascii/detector-detsetupv1-v9.0-MagnetOn.json"}}
     }}, 
     {"mcrealisticv9.0=2026V0", {
       .gt = "mcrealisticv9=2026V0",
@@ -112,10 +115,12 @@ int main(int argc, const char* argv[]) {
                "pixelalignment_", "pixelefficiency_datav9.0=2026V0", "pixelqualitylmv2_datav9.0=2026V0", "pixeltimecalibration_", 
                "tilealignment_", "tilequality_datav9.0=2026V0",  "tiletimecalibration_", 
                },
-      .comment = "Geometry (L3 rotation)/mppcID corrections for MC realistic 2026 detector. Should describe 2026 data",
-      .rootfile = string(LOCALDIR) + "/ascii/mcrealisticv8.0-sim-conf17.root"
+      .comment = "Baseline for BVR 2027. pixelQualityLMV2 and eventstuffv3 (cablingMap not applied to MC)",
+      .rootfile = string(LOCALDIR) + "/ascii/mcrealisticv8.0-sim-conf17.root",
+      .inputFiles = {{"detsetupv1", string(LOCALDIR) + "/ascii/detector-detsetupv1-v9.0-MagnetOn.json"}}
     }},
-    // -- v8.1 quasi dead end?
+
+    // -- v8.1 dead end?
     //    + eventstuffV3
     //    + cablingMap
     {"mcidealv8.1V0", {
@@ -223,10 +228,11 @@ int main(int argc, const char* argv[]) {
   // -- comments for tags. Since tags can be part of multiple GT, do not insert this into iniStructGT
   map<string, string> tagComments = {
     {"cablingmap_ideal", "Ideal cabling map"},
-    {"cablingmap_datav8.1=2026V0", "Sensor cabling map for 2026 detector with swapped sensor IDs"},
+    {"cablingmap_datav9.0.1=2026V0", "Sensor cabling map for 2026 detector with swapped sensor IDs"},
     {"cablingmap_mcrealisticv8.1=2026V0", "Sensor cabling map for MC (no cable swaps)"},
 
     {"detsetupv1_ideal", "Ideal with magnet turned on."},
+    {"detsetupv1_datav9.0=2026V0", "Ideal with magnet turned on."},
     {"eventstuffv2_ideal", "Ideal eventstuffv2: no frame limits."},
 
     {"fibrequality_ideal", "Perfect fibre detector with no deficiencies."},
@@ -263,9 +269,9 @@ int main(int argc, const char* argv[]) {
     for (unsigned int i = 0; i < it.size(); i++) { 
       if (it[i].back() == '_') {
         it[i] = it[i] + its.first;
-        cout << "tag " << it[i] << " from " << it[i] << " + " << its.first << endl;
+        //cout << "tag " << it[i] << " from " << it[i] << " + " << its.first << endl;
       } else {
-        cout << "tag " << it[i] << " left alone" << endl;
+        //cout << "tag " << it[i] << " left alone" << endl;
       }
     }
   } 
@@ -386,7 +392,7 @@ int main(int argc, const char* argv[]) {
     cout << "cdbInitGT: payload mode " << payloadMode << endl;
     for (auto it2 : its.second.tags) {
       tagLabel = it2.substr(it2.rfind('_') + 1);
-      cout << "tagLabel = " << tagLabel << " it2 = " << it2 << " its.first = " << its.first << endl;
+      cout << "*** tagLabel = " << tagLabel << " it2 = " << it2 << " its.first = " << its.first << endl;
 
       // A tag whose name ends with this GT is owned by it and is rewritten, so a
       // corrected alignment root file replaces the previous mppc/sensor IDs.
@@ -475,8 +481,8 @@ int main(int argc, const char* argv[]) {
       }
       
       if (string::npos != it2.find("detsetupv1_")) {
-        //writer.writeDetSetupV1Payloads(payloaddir, tagLabel, string(LOCALDIR) + "/ascii/detector-MagnetOff-v6.5.json", tagComments[it2], 1);
-        writer.writeDetSetupV1Payloads(payloaddir, tagLabel, string(LOCALDIR) + "/ascii/detector-MagnetOn-v6.5.json", tagComments[it2], 1);
+        string inputFile = its.second.inputFiles["detsetupv1"];
+        writer.writeDetSetupV1Payloads(payloaddir, tagLabel, inputFile, tagComments[it2], 1);
         writeInitialTag(jsondir, gt, it2, tagComments[it2]);
       }
       
@@ -539,6 +545,8 @@ int main(int argc, const char* argv[]) {
 
 // ----------------------------------------------------------------------
 void writeInitialTag(string jsondir, string gt, string initialTag, string comment) {
+  cout << "writeInitialTag: " << initialTag << " for GT " << gt << " with comment " << comment 
+       << " and jsondir " << jsondir << endl;
   // -- and the tag/IOVs
   string tag = initialTag;// + gt;
   stringstream sstr;
@@ -751,7 +759,7 @@ void exeV81(string jsondir, string /*ignore*/) {
 
 // ----------------------------------------------------------------------
 // -- This is for 2026 conditions
-// -- initialy alignment by DF
+// -- perfect unswapped alignment initially, then swapped-back alignment by DF
 // -- Magnet on/off as during the beamtime
 void exeV90(string jsondir, string gtstub) {
   string dagt = "data" + gtstub + "=2026V0";
@@ -775,43 +783,55 @@ void exeV90(string jsondir, string gtstub) {
 
   // -- manually add corresponding IOV into tag
   command = "./bin/cdbInsertIovTag -t pixelalignment_" + dagt + " ";
-  command += "-j " + jsondir + " -d " + jsondir + "/payloads/pixelalignment_" + dagt + " ";
+  command += "-j " + jsondir + " ";
   command += "-i 9411";
   system(command.c_str());
 
   // -- manually add cabling map payload correcting 2026 swap
-  command = "./bin/cdbRunPayloadWriter -m cablingmap-2026swap -f ascii/cablingMap-ideal.json -p " + jsondir + "/payloads -t " + dagt + " -i 9411";
+  command = "./bin/cdbRunPayloadWriter -m cablingmap-2026swap -f ascii/cablingMap-ideal.json " ;
+  command += " -p " + jsondir + "/payloads ";
+  command += " -t " + dagt + " -i 9411";
   system(command.c_str());
 
   // -- manually add corresponding IOV into tag
   command = "./bin/cdbInsertIovTag -t cablingmap_" + dagt + " ";
-  command += "-j " + jsondir + " -d " + jsondir + "/payloads/cablingmap_" + dagt + " ";
+  command += "-j " + jsondir + " ";
   command += "-i 9411";
   system(command.c_str());
 
   // -- manually add payloads for magnet on/off 
   command = "./bin/cdbRunPayloadWriter -c detsetupv1 -f ascii/detector-detsetupv1-" + gtstub + "-MagnetOff.json ";
+  command += " -p " + jsondir + "/payloads ";
   command += "-t " + dagt + " -i 9411 -a \"magnet off initially in area\"";
   system(command.c_str());
 
   command = "./bin/cdbRunPayloadWriter -c detsetupv1 -f ascii/detector-detsetupv1-" + gtstub + "-MagnetOn.json ";
+  command += " -p " + jsondir + "/payloads ";
   command += "-t " + dagt + " -i 10695 -a \"magnet turned on in area\"";
   system(command.c_str());
 
   command = "./bin/cdbRunPayloadWriter -c detsetupv1 -f ascii/detector-detsetupv1-" + gtstub + "-MagnetOff.json ";
+  command += " -p " + jsondir + "/payloads ";
   command += "-t " + dagt + " -i 11564 -a \"magnet off to counteract the rising temperature\"";
   system(command.c_str());
 
   command = "./bin/cdbRunPayloadWriter -c detsetupv1 -f ascii/detector-detsetupv1-" + gtstub + "-MagnetOn.json ";
-  command += "-t " + dagt + " -i 11800 -a \"magnet back on after up in ramping five steps\"";
+  command += " -p " + jsondir + "/payloads ";
+  command += "-t " + dagt + " -i 11800 -a \"magnet back on after ramping up in five steps\"";
   system(command.c_str());
 
   command = "./bin/cdbRunPayloadWriter -c detsetupv1 -f ascii/detector-detsetupv1-" + gtstub + "-MagnetOff.json ";
+  command += " -p " + jsondir + "/payloads ";
   command += "-t " + dagt + " -i 23712 -a \"magnet rampdown because of end of beamtime\"";
   system(command.c_str());
 
-
-
+  // -- manually add corresponding IOV into tag
+  command = "./bin/cdbInsertIovTag -t detsetupv1_" + dagt + " ";
+  command += "-j " + jsondir + " ";
+  for (auto iov : {9411,10695,11564,11800,23712}) {
+    string rcommand = command + " -i " + to_string(iov);
+    system(rcommand.c_str());
+  }
 
   // -- summary
   command = "./bin/cdbSummaryGT -u " + jsondir + " -g " + migt + " -d > " + migt + ".log";
