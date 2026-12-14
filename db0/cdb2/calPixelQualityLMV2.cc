@@ -18,60 +18,12 @@ calPixelQualityLMV2::calPixelQualityLMV2(cdbAbs *db) : calAbs(db) {
 
 
 // ----------------------------------------------------------------------
-int calPixelQualityLMV2::linkQualAt(unsigned int chipid, int ilink) const {
+int calPixelQualityLMV2::linkQualAt(unsigned int chipid, unsigned int ilink) const {
   const vector<int>& q = fMapConstants.at(chipid).linkQual;
-  if (q.size() == 3 && ilink >= 0 && ilink <= 2) return q[ilink];
-  if (q.size() == 1 && ilink == 3) return q[0];
+  if (q.size() == 3 && ilink < q.size()) return q[ilink];
+  // -- for M-link ignore ilink!
+  if (q.size() == 1) return q[0];
   return -1;
-}
-
-
-// ----------------------------------------------------------------------
-string calPixelQualityLMV2::statusToString(Status status) {
-  // -- Update this when adding new Status values
-  switch (status) {
-    case ChipNotFound: return "ChipNotFound";
-    case Good: return "Good";
-    case Noisy: return "Noisy";
-    case Suspect: return "Suspect";
-    case DeclaredBad: return "DeclaredBad";
-    case LVDSErrorLink: return "LVDSErrorLink";
-    case LVDSErrorOtherLink: return "LVDSErrorOtherLink";
-    case LVDSErrorTopBottomEdge: return "LVDSErrorTopBottomEdge";
-    case DeadChip: return "DeadChip";
-    case NoHits: return "NoHits";
-    case Masked: return "Masked";
-    default: return "Unknown";
-  }
-}
-
-
-// ----------------------------------------------------------------------
-string calPixelQualityLMV2::getStatusDocumentation() {
-  // -- List of all Status enum values - update this when adding new Status values
-  const Status allStatuses[] = {
-    ChipNotFound,
-    Good,
-    Noisy,
-    Suspect,
-    DeclaredBad,
-    LVDSErrorLink,
-    LVDSErrorOtherLink,
-    LVDSErrorTopBottomEdge,
-    DeadChip,
-    NoHits,
-    Masked
-  };
-  
-  stringstream ss;
-  bool first = true;
-  for (Status s : allStatuses) {
-    if (!first) ss << ", ";
-    ss << static_cast<int>(s) << "=" << statusToString(s);
-    first = false;
-  }
-  ss << ". M-link=nhit/ovfl";
-  return ss.str();
 }
 
 
@@ -464,23 +416,59 @@ int calPixelQualityLMV2::getCkdivend2(unsigned int chipid) {
 
 
 // ----------------------------------------------------------------------
-bool calPixelQualityLMV2::isLinkBad(unsigned int chipid, int ilink) {
+bool calPixelQualityLMV2::isLinkDead(unsigned int chipid, unsigned int ilink) {
   if (fMapConstants.find(chipid) == fMapConstants.end()) {
     return true; // -- chip not found
   }
   int qual = linkQualAt(chipid, ilink);
-  if (qual < 0) return true;
-  return qual > 0;
+  if ((qual == Status::DeadChip) || (qual == Status::NoHits) || (qual == Status::Masked)) {
+    return true;
+  }
+  return false;
 }
 
 
 // ----------------------------------------------------------------------
-bool calPixelQualityLMV2::isLinkDead(unsigned int chipid, int ilink) {
+bool calPixelQualityLMV2::isLinkBad(unsigned int chipid, unsigned int ilink) {
   if (fMapConstants.find(chipid) == fMapConstants.end()) {
     return true; // -- chip not found
   }
   int qual = linkQualAt(chipid, ilink);
-  return qual < 0 || qual == 7 || qual == 8 || qual == 9;
+  if (qual != Status::Good) {
+    return true;
+  }
+  return false;
+}
+
+
+// ----------------------------------------------------------------------
+bool calPixelQualityLMV2::isLinkGood(unsigned int chipid, unsigned int ilink) {
+  if (fMapConstants.find(chipid) == fMapConstants.end()) {
+    return false; // -- chip not found
+  }
+  int qual = linkQualAt(chipid, ilink);
+  if (qual == Status::Good) {
+    return true;
+  }
+  return false;
+}
+
+
+// ----------------------------------------------------------------------
+bool calPixelQualityLMV2::isLinkNotBad(unsigned int chipid, unsigned int ilink) {
+  if (fMapConstants.find(chipid) == fMapConstants.end()) {
+    return false; // -- chip not found
+  }
+  int qual = linkQualAt(chipid, ilink);
+  if (qual == Status::Good 
+    || qual == Status::Suspect 
+    || qual == Status::DeclaredBad 
+    || qual == Status::LVDSErrorLink 
+    || qual == Status::LVDSErrorOtherLink 
+    || qual == Status::LVDSErrorTopBottomEdge) {
+    return true;
+  }
+  return false;
 }
 
 
@@ -489,16 +477,63 @@ bool calPixelQualityLMV2::isChipDead(unsigned int chipid) {
   if (fMapConstants.find(chipid) == fMapConstants.end()) {
     return true; // -- chip not found
   }
-  if (fMapConstants[chipid].linkQual.size() == 1) return isLinkDead(chipid, 3);
-  int cntDeadLinks(0); 
-  for (int ilink = 0; ilink < 3; ++ilink) { 
+  const vector<int>& linkQual = fMapConstants[chipid].linkQual;
+  unsigned int cnt(0);
+  for (unsigned int ilink = 0; ilink < linkQual.size(); ++ilink) {
     if (isLinkDead(chipid, ilink)) {
-      cntDeadLinks++;
+      cnt++;
     }
   }
-  return cntDeadLinks == 3;
+  return (cnt == linkQual.size());
 }
 
+
+// ----------------------------------------------------------------------
+bool calPixelQualityLMV2::isChipBad(unsigned int chipid) {
+  if (fMapConstants.find(chipid) == fMapConstants.end()) {
+    return true; // -- chip not found
+  }
+  const vector<int>& linkQual = fMapConstants[chipid].linkQual;
+  unsigned int cnt(0);
+  for (unsigned int ilink = 0; ilink < linkQual.size(); ++ilink) {
+    if (isLinkBad(chipid, ilink)) {
+      cnt++;
+    }
+  }
+  return (cnt == linkQual.size());
+}
+
+
+// ----------------------------------------------------------------------
+bool calPixelQualityLMV2::isChipGood(unsigned int chipid) {
+  if (fMapConstants.find(chipid) == fMapConstants.end()) {
+    return true; // -- chip not found
+  }
+  const vector<int>& linkQual = fMapConstants[chipid].linkQual;
+  unsigned int cnt(0);
+  for (unsigned int ilink = 0; ilink < linkQual.size(); ++ilink) {
+    if (isLinkGood(chipid, ilink)) {
+      cnt++;
+    }
+  }
+  return (cnt == linkQual.size());
+}
+
+
+// ----------------------------------------------------------------------
+bool calPixelQualityLMV2::isChipNotBad(unsigned int chipid) {
+  if (fMapConstants.find(chipid) == fMapConstants.end()) {
+    return true; // -- chip not found
+  }
+  const vector<int>& linkQual = fMapConstants[chipid].linkQual;
+  unsigned int cnt(0);
+  for (unsigned int ilink = 0; ilink < linkQual.size(); ++ilink) {
+    if (isLinkNotBad(chipid, ilink)) {
+      cnt++;
+    }
+  }
+  return (cnt == linkQual.size());
+}
 
 // ----------------------------------------------------------------------
 double calPixelQualityLMV2::getLVDSOverflowRate(unsigned int chipid) {
@@ -510,14 +545,13 @@ double calPixelQualityLMV2::getLVDSOverflowRate(unsigned int chipid) {
 
 
 // ----------------------------------------------------------------------
-double calPixelQualityLMV2::getLVDSErrorRate(unsigned int chipid, int ilink) {
+double calPixelQualityLMV2::getLVDSErrorRate(unsigned int chipid, unsigned int ilink) {
   if (fMapConstants.find(chipid) == fMapConstants.end()) {
     return -1.; // -- chip not found
   }
   const vector<double>& r = fMapConstants[chipid].lvdsErrorRate;
-  // Size 1 is the M rate (ilink 3). A longer vector is A,B,C and, if present, M.
-  if (r.size() == 1) return ilink == 3 ? r[0] : -1.;
-  if (ilink >= 0 && ilink < static_cast<int>(r.size())) return r[ilink];
+  if (r.size() == 1) return r[0];
+  if (ilink < r.size()) return r[ilink];
   return -1.;
 }
 

@@ -40,31 +40,34 @@ public:
   void readCsv(std::string filename); 
   void writeCsv(std::string filename);
 
-  static std::string statusToString(Status status);
-  static std::string getStatusDocumentation();
-
   Status getStatus(unsigned int chipid, int icol, int irow);
   Status getColStatus(unsigned int chipid, int icol);
   Status getLinkStatus(unsigned int chipid, int ilink);
 
-  // -- true if link is dead (7,8,9), i.e. DeadChip, NoHits, Masked
-  bool isLinkDead(unsigned int chipid, int ilink);
-  // -- true if all three links are "dead"
+  // -- true if all three (or 1) links are "dead"
   bool isChipDead(unsigned int chipid);
+  // -- true if all three (or 1) links are "bad"
+  bool isChipBad(unsigned int chipid);
+  // -- true if all three (or 1) links are "good"
+  bool isChipGood(unsigned int chipid);
+  // -- true if all three (or 1) links are "notbad"
+  bool isChipNotBad(unsigned int chipid);
 
+  // -- true if link is dead (7,8,9), i.e. DeadChip, NoHits, Masked
+  bool isLinkDead(unsigned int chipid, unsigned int ilink);
   // -- true if link has non-zero status, i.e. Suspect, DeclaredBad, LVDSErrorLink, LVDSErrorOtherLink, LVDSErrorTopBottomEdge, DeadChip, NoHits, Masked
-  bool isLinkBad(unsigned int chipid, int ilink);
-
+  bool isLinkBad(unsigned int chipid, unsigned int ilink);
   // -- As per discussion with LV/NAC/MS on 2026/12/01 
   // -- Contains: Good (0)
-  bool isLinkGood(unsigned int chipid, int ilink);
-
+  bool isLinkGood(unsigned int chipid, unsigned int ilink);
   // -- As per discussion with LV/NAC/MS on 2026/12/01 
   // -- Contains: Good || Suspect || DeclaredBad || LVDSErrorLink || LVDSErrorOtherLink || LVDSErrorTopBottomEdge
-  bool isLinkNotBad(unsigned int chipid, int ilink);
+  bool isLinkNotBad(unsigned int chipid, unsigned int ilink);
 
+  // -- this can be given only per chip
   double getLVDSOverflowRate(unsigned int chipid);
-  double getLVDSErrorRate(unsigned int chipid, int ilink);
+  // -- this can be given per link
+  double getLVDSErrorRate(unsigned int chipid, unsigned int ilink);
 
   int getCkdivend(unsigned int chipid);
   int getCkdivend2(unsigned int chipid);
@@ -83,7 +86,7 @@ public:
 private:
   // linkQual size 3: indices 0,1,2 are A,B,C. Size 1: index 0 is M.
   // ilink keeps the old numbering: 0=A, 1=B, 2=C, 3=M. Returns -1 if that link is absent.
-  int linkQualAt(unsigned int chipid, int ilink) const;
+  int linkQualAt(unsigned int chipid, unsigned int ilink) const;
 
   // -- pixelqualitylm_ payload, filled into the V2 constants
   void calculate1(std::string hash);
