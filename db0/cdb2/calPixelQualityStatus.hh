@@ -1,11 +1,15 @@
 #ifndef CALPIXELQUALITYSTATUS_h
 #define CALPIXELQUALITYSTATUS_h
 
+#include <sstream>
+#include <string>
+
 // ----------------------------------------------------------------------
 // Shared by calPixelQualityLM and calPixelQualityLMV2.
 // Unscoped enumerators are inherited, so calPixelQualityLM::Good
 // and calPixelQualityLMV2::Good name these values.
-// statusToString() in both classes must list every value.
+// The static functions are found the same way:
+// calPixelQualityLM::statusToString and calPixelQualityLMV2::statusToString.
 // ----------------------------------------------------------------------
 struct calPixelQualityStatus {
   enum Status {
@@ -21,6 +25,50 @@ struct calPixelQualityStatus {
     NoHits = 8,
     Masked = 9
   };
+
+  // -- Update this when adding new Status values.
+  static std::string statusToString(Status status) {
+    switch (status) {
+      case ChipNotFound: return "ChipNotFound";
+      case Good: return "Good";
+      case Noisy: return "Noisy";
+      case Suspect: return "Suspect";
+      case DeclaredBad: return "DeclaredBad";
+      case LVDSErrorLink: return "LVDSErrorLink";
+      case LVDSErrorOtherLink: return "LVDSErrorOtherLink";
+      case LVDSErrorTopBottomEdge: return "LVDSErrorTopBottomEdge";
+      case DeadChip: return "DeadChip";
+      case NoHits: return "NoHits";
+      case Masked: return "Masked";
+      default: return "Unknown";
+    }
+  }
+
+  static std::string getStatusDocumentation() {
+    const Status allStatuses[] = {
+      ChipNotFound,
+      Good,
+      Noisy,
+      Suspect,
+      DeclaredBad,
+      LVDSErrorLink,
+      LVDSErrorOtherLink,
+      LVDSErrorTopBottomEdge,
+      DeadChip,
+      NoHits,
+      Masked
+    };
+
+    std::stringstream ss;
+    bool first = true;
+    for (Status s : allStatuses) {
+      if (!first) ss << ", ";
+      ss << static_cast<int>(s) << "=" << statusToString(s);
+      first = false;
+    }
+    ss << ". M-link=nhit/ovfl";
+    return ss.str();
+  }
 };
 
 #endif

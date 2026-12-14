@@ -33,9 +33,6 @@ public:
   void readCsv(std::string filename); 
   void writeCsv(std::string filename);
 
-  static std::string statusToString(Status status);
-  static std::string getStatusDocumentation();
-
   Status getStatus(unsigned int chipid, int icol, int irow);
   Status getColStatus(unsigned int chipid, int icol);
   Status getLinkStatus(unsigned int chipid, int ilink);
