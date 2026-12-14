@@ -31,9 +31,17 @@ using namespace std;
 void writeInitialTag(string jsondir, string gt, string initialTag, string comment = "");
 void insertIovTag(const std::string &jsondir, const std::string &tag, int insertRun /*-i*/, int removeRun /*-r*/, bool clear /*-c*/);
 
-void exeV80(string jsondir);
-void exeV81(string jsondir);
-void exeV8a(string jsondir, string gtstub);
+void exeV80(string jsondir, string /*ignore*/);
+void exeV81(string jsondir, string /*ignore*/);
+void exeV90(string jsondir, string gtstub);
+
+// -x value -> workflow. Each entry binds the gtstub passed into exeV*.
+using ExeWorkflow = void (*)(string jsondir);
+const map<string, ExeWorkflow> exeWorkflow = {
+  {"v8.0", [](string jsondir) { exeV80(jsondir, "ignored"); }},
+  {"v8.1", [](string jsondir) { exeV81(jsondir, "ignored"); }},
+  {"v9.0", [](string jsondir) { exeV90(jsondir, "v9.0"); }},
+};
 
 // ----------------------------------------------------------------------
 // cdbInitGT 
@@ -231,6 +239,7 @@ int main(int argc, const char* argv[]) {
     {"pixelalignment_mcidealv8.0V0", "Geometry (L3 rotations) corrections for MC ideal detector "},
     {"pixelalignment_mcrealisticv8.0=2026V0", "Geometry (L3 rotations) corrections for MC realistic 2026 detector "},
     {"pixelalignment_datav8.0=2026V0", "Swapped sensor geometry correction with correctedAlignment2026Final.root (TK) and alignment_test2026_v8.root by DF"},
+    {"pixelalignment_datav9.0=2026V0", "Sensor geometries swapped back to original position (global chipIDs swapped instead) with alignment_test2026_v8_swapped_back.root"},
 
     {"mppcalignment_mcidealv8.0V0", "Correct MPPC IDs as in det r/o (TK correctedAlignment2026Final.root)"},
     {"mppcalignment_mcidealv8.0V0", "Correct MPPC IDs as in det r/o (TK correctedAlignment2026Final.root)"},
@@ -313,16 +322,12 @@ int main(int argc, const char* argv[]) {
   
   // -- execute commands
   if (!execute.empty()) {
-    if (execute == "v8.0") {
-      exeV80(jsondir);
-    } else if (execute == "v8.1") {
-      exeV81(jsondir);
-    } else if (execute == "v8.a") {
-      exeV8a(jsondir, "v8.a=2026V0");
-    } else {
+    auto it = exeWorkflow.find(execute);
+    if (it == exeWorkflow.end()) {
       cout << "don't know what to do with " << execute << endl;
       return 0;
     }
+    it->second(jsondir);
     return 0;
   }
 
@@ -656,7 +661,7 @@ void insertIovTag(const std::string &jsondir, const std::string &tag, int insert
 
 
 // ----------------------------------------------------------------------
-void exeV80(string jsondir) {
+void exeV80(string jsondir, string /*ignore*/) {
   cout << "executing v8.0" << endl;
   string command = "./bin/cdbInitGT -g datav8.0=2026V0 -j " + jsondir;
   system(command.c_str());
@@ -695,7 +700,7 @@ void exeV80(string jsondir) {
 }
 
 // ----------------------------------------------------------------------
-void exeV81(string jsondir) {
+void exeV81(string jsondir, string /*ignore*/) {
   cout << "executing v8.1" << endl;
   string command = "./bin/cdbInitGT -g datav8.1=2026V0 -j " + jsondir;
   system(command.c_str());
@@ -745,13 +750,19 @@ void exeV81(string jsondir) {
 
 
 // ----------------------------------------------------------------------
-void exeV8a(string jsondir, string gtstub) {
-  cout << "executing v8.a" << endl;
-  string command = "./bin/cdbInitGT -g data" + gtstub + " -j " + jsondir;
+// -- This is for 2026 conditions
+// -- initialy alignment by DF
+// -- Magnet on/off as during the beamtime
+void exeV90(string jsondir, string gtstub) {
+  string dagt = "data" + gtstub + "=2026V0";
+  string mrgt = "mcrealistic" + gtstub + "=2026V0";
+  string migt = "mcideal" + gtstub + "V0";
+  cout << "executing v9.0" << endl;
+  string command = "./bin/cdbInitGT -g " + dagt + " -j " + jsondir;
   system(command.c_str());
-  command = "./bin/cdbInitGT -g mcrealistic" + gtstub + " -j " + jsondir;
+  command = "./bin/cdbInitGT -g " + mrgt + " -j " + jsondir;
   system(command.c_str());
-  command = "./bin/cdbInitGT -g mcideal" + gtstub + " -j " + jsondir;
+  command = "./bin/cdbInitGT -g " + migt + " -j " + jsondir;
   system(command.c_str());
 
   // -- manually add DF's alignment payload 
@@ -759,36 +770,60 @@ void exeV8a(string jsondir, string gtstub) {
   command += "-f ascii/alignment_test2026_v8_swapped_back.root ";
   command += "-a \"DF alignment from 2026/12/11 (alignment_test2026_v8_swapped_back.root)\" ";
   command += "-p " + jsondir + "/payloads ";
-  command += "-t data" + gtstub + " -i 9411";
+  command += "-t " + dagt + " -i 9411";
   system(command.c_str());
 
   // -- manually add corresponding IOV into tag
-  command = "./bin/cdbInsertIovTag -t pixelalignment_data" + gtstub + " ";
-  command += "-j " + jsondir + " -d " + jsondir + "/payloads/pixelalignment_data" + gtstub + " ";
+  command = "./bin/cdbInsertIovTag -t pixelalignment_" + dagt + " ";
+  command += "-j " + jsondir + " -d " + jsondir + "/payloads/pixelalignment_" + dagt + " ";
   command += "-i 9411";
   system(command.c_str());
 
   // -- manually add cabling map payload correcting 2026 swap
-  command = "./bin/cdbRunPayloadWriter -m cablingmap-2026swap -f ascii/cablingMap-ideal.json -p " + jsondir + "/payloads -t data" + gtstub + " -i 9411";
+  command = "./bin/cdbRunPayloadWriter -m cablingmap-2026swap -f ascii/cablingMap-ideal.json -p " + jsondir + "/payloads -t " + dagt + " -i 9411";
   system(command.c_str());
 
   // -- manually add corresponding IOV into tag
-  command = "./bin/cdbInsertIovTag -t cablingmap_data" + gtstub + " ";
-  command += "-j " + jsondir + " -d " + jsondir + "/payloads/cablingmap_data" + gtstub + " ";
+  command = "./bin/cdbInsertIovTag -t cablingmap_" + dagt + " ";
+  command += "-j " + jsondir + " -d " + jsondir + "/payloads/cablingmap_" + dagt + " ";
   command += "-i 9411";
   system(command.c_str());
 
+  // -- manually add payloads for magnet on/off 
+  command = "./bin/cdbRunPayloadWriter -c detsetupv1 -f ascii/detector-detsetupv1-" + gtstub + "-MagnetOff.json ";
+  command += "-t " + dagt + " -i 9411 -a \"magnet off initially in area\"";
+  system(command.c_str());
+
+  command = "./bin/cdbRunPayloadWriter -c detsetupv1 -f ascii/detector-detsetupv1-" + gtstub + "-MagnetOn.json ";
+  command += "-t " + dagt + " -i 10695 -a \"magnet turned on in area\"";
+  system(command.c_str());
+
+  command = "./bin/cdbRunPayloadWriter -c detsetupv1 -f ascii/detector-detsetupv1-" + gtstub + "-MagnetOff.json ";
+  command += "-t " + dagt + " -i 11564 -a \"magnet off to counteract the rising temperature\"";
+  system(command.c_str());
+
+  command = "./bin/cdbRunPayloadWriter -c detsetupv1 -f ascii/detector-detsetupv1-" + gtstub + "-MagnetOn.json ";
+  command += "-t " + dagt + " -i 11800 -a \"magnet back on after up in ramping five steps\"";
+  system(command.c_str());
+
+  command = "./bin/cdbRunPayloadWriter -c detsetupv1 -f ascii/detector-detsetupv1-" + gtstub + "-MagnetOff.json ";
+  command += "-t " + dagt + " -i 23712 -a \"magnet rampdown because of end of beamtime\"";
+  system(command.c_str());
+
+
+
+
   // -- summary
-  command = "./bin/cdbSummaryGT -u " + jsondir + " -g mcidealv8.aV0 -d > mcidealv8.aV0.log";
+  command = "./bin/cdbSummaryGT -u " + jsondir + " -g " + migt + " -d > " + migt + ".log";
   system(command.c_str());
-  command = "./bin/cdbSummaryGT -u " + jsondir + " -g datav8.a=2026V0 -d > datav8.a=2026V0.log";
+  command = "./bin/cdbSummaryGT -u " + jsondir + " -g " + dagt + " -d > " + dagt + ".log";
   system(command.c_str());
-  command = "./bin/cdbSummaryGT -u " + jsondir + " -g mcrealisticv8.a=2026V0 -d > mcrealisticv8.a=2026V0.log";
+  command = "./bin/cdbSummaryGT -u " + jsondir + " -g " + mrgt + " -d > " + mrgt + ".log";
   system(command.c_str());
 
   // -- recommendation how to proceed
   cout << "now you need to do (make sure DBHOST is set to localhost initially)" << endl;
-  cout << "./bin/syncMongo --dir " + jsondir + " --host $DBHOST --sync gt --name datav8.a=2026V0 --deep " << endl;
-  cout << "./bin/syncMongo --dir " + jsondir + " --host $DBHOST --sync gt --name mcrealisticv8.a=2026V0 --deep " << endl;
-  cout << "./bin/syncMongo --dir " + jsondir + " --host $DBHOST --sync gt --name mcidealv8.aV0 --deep " << endl;
+  cout << "./bin/syncMongo --dir " + jsondir + " --host $DBHOST --sync gt --name " + dagt + " --deep " << endl;
+  cout << "./bin/syncMongo --dir " + jsondir + " --host $DBHOST --sync gt --name " + mrgt + " --deep " << endl;
+  cout << "./bin/syncMongo --dir " + jsondir + " --host $DBHOST --sync gt --name " + migt + " --deep " << endl;
 }
