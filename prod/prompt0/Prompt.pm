@@ -123,6 +123,31 @@ sub prompt_repo_dir {
 }
 
 # ----------------------------------------------------------------------
+# workdir and id of every [repo] in this config.
+sub _repo_names {
+    my ($cfg) = @_;
+    my %have;
+    for my $r (@{ $cfg->{setup_repos} // [] }) {
+        my $id = _strip($r->{id} // "");
+        my $wd = _strip($r->{workdir} // "");
+        $have{$id} = 1 if $id ne "";
+        $have{$wd} = 1 if $wd ne "";
+    }
+    return %have;
+}
+
+# ----------------------------------------------------------------------
+# tar_packages from the cfg, limited to repos this config actually checks out.
+# A name left over from prompt-base.cfg (anacomba, after v11 dropped that
+# [repo]) is omitted. A listed repo whose directory is missing still fails
+# in _make_tar.
+sub _tar_packages {
+    my ($cfg) = @_;
+    my %have = _repo_names($cfg);
+    return grep { $have{$_} } _cfg_list($cfg, "tar_packages", qw(mu3e minalyzer anacomba));
+}
+
+# ----------------------------------------------------------------------
 sub prompt_context {
     my ($cfg, %opts) = @_;
     prompt_apply_area($cfg, %opts);
@@ -165,7 +190,7 @@ sub prompt_context {
         minalyzer_prescale => 0 + (_strip($cfg->{minalyzer_prescale} // "1")),
         min_events     => 0 + (_strip($cfg->{min_events} // "10000")),
         slurm_stages   => [ _cfg_list($cfg, "slurm_stages", qw(mlzr trirec sort cor26 mmeta anacomba vertex)) ],
-        tar_packages   => [ _cfg_list($cfg, "tar_packages", qw(mu3e minalyzer anacomba)) ],
+        tar_packages   => [ _tar_packages($cfg) ],
         data_products  => [qw(mlzr trirec sort anacomba vertex)],
         dry_run        => $opts{dry_run} // 0,
         no_upload      => $opts{no_upload} ? 1 : 0,
