@@ -13,6 +13,7 @@
 #include "Mu3eConditions.hh"
 #include "calPixelAlignment.hh"
 #include "calPixelQualityLM.hh"
+#include "calPixelQualityLMV2.hh"
 
 #include "cdbJSON.hh"
 #include "base64.hh"
@@ -160,7 +161,7 @@ int main(int argc, char* argv[]) {
   };
  
   // -- command line arguments
-  int verbose(0), mode(1), printMode(0);
+  int verbose(0), mode(1), printMode(0), payloadVersion(1);
   // note: mode = 1 PixelQuality, 2 PixelQualityV, 3 PixelQualityM
   string jsondir(JSONDIR), filename("nada.root");
   string tag("datav6.3=2025V0");
@@ -180,6 +181,7 @@ int main(int argc, char* argv[]) {
     if (!strcmp(argv[i], "-p"))      {printMode = atoi(argv[++i]);}
     if (!strcmp(argv[i], "-r"))      {rootMetaMidasFilename = argv[++i];}
     if (!strcmp(argv[i], "-v"))      {verbose = atoi(argv[++i]);}
+    if (!strcmp(argv[i], "-V"))      {payloadVersion = atoi(argv[++i]);}
   }
   
 
@@ -323,7 +325,8 @@ int main(int argc, char* argv[]) {
   // FIXME
   int ckdivend(gRunInfoMap[1].ckdivend), ckdivend2(gRunInfoMap[1].ckdivend2);
 
-  string hash = string("tag_pixelqualitylm_") + tag + string("_iov_") + to_string(run);
+  string family = (payloadVersion == 2) ? string("pixelqualitylmv2_") : string("pixelqualitylm_");
+  string hash = string("tag_") + family + tag + string("_iov_") + to_string(run);
   
   cout << "hallo" << endl;
   TFile *f = TFile::Open(filename.c_str());
@@ -473,7 +476,19 @@ int main(int argc, char* argv[]) {
   string schema = cpq->getSchema();
   string payloadcomment = comment + " " +  calPixelQualityLM::getStatusDocumentation();
 
-  createPayload(hash, cpq, outputdir, schema, payloadcomment);
+  if (payloadVersion == 2) {
+    string legacyHash = string("tag_pixelqualitylm_") + tag + string("_iov_") + to_string(run);
+    payload legacy;
+    legacy.fHash = legacyHash;
+    legacy.fSchema = schema;
+    legacy.fBLOB = cpq->makeBLOB();
+    legacy.fComment = payloadcomment;
+    calPixelQualityLMV2 *v2 = new calPixelQualityLMV2();
+    v2->insertPayload(legacyHash, legacy);
+    createPayload(hash, v2, outputdir, v2->getSchema(), payloadcomment);
+  } else {
+    createPayload(hash, cpq, outputdir, schema, payloadcomment);
+  }
 
   if (0) {
     cout << "READ CSV: " << Form("csv/pixelqualitylm-run%d.csv", run) << endl;
