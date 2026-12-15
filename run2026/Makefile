@@ -78,7 +78,7 @@ OTHERLIBS     = $(UTIL)/lib/libAnaUtil.so $(CDB)/lib/libCDB.so $(LIBCURL)
 BINARIES = fillDataInformation fillQualityPixels fillQualityFibres fillQualityTiles \
            lookAtSortFile anaSortFile lookAtFrameRatesVsRuns anaSortFileCombine \
            fillLinkErrorRates \
-           anaTiming
+           anaTiming odbJSONParser
 BINARY_OBJS = $(addprefix obj/,$(addsuffix .o,$(BINARIES)))
 
 # -- Default rules
