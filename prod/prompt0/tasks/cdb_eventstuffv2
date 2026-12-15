@@ -5,7 +5,7 @@
 # The JSON is the raw file plus ".json", written by midasmeta:
 #   {raw_dir}/011/run11015.mid.lz4.json
 #
-#   cdbRunPayloadWriter -u $CDB -m eventstuffv2 -a $cdb_eventstuffv2_comment -f <json> -t $cdb_eventstuffv2_tag -r RUN
+#   cdbRunPayloadWriter -u $CDB -m eventstuffv2 -a $cdb_eventstuffv2_comment -f <json> -t $cdb_eventstuffv2_tag -i RUN
 #   lock <cdb>/locks/lock-eventstuffv2_<tag>
 #   cdbInsertIovTag     -j $CDB -t eventstuffv2_$cdb_eventstuffv2_tag -i RUN -L
 #   syncMu3eDB0 --dir $CDB --host $cdb_dbconn --sync payload --name tag_eventstuffv2_${tag}_iov_RUN --del
@@ -62,7 +62,7 @@ END {
 my @steps = (
     [$bindir . "/cdbRunPayloadWriter",
         "-u", $cdb, "-m", "eventstuffv2", "-a", $comment,
-        "-f", $json, "-t", $short, "-r", $run],
+        "-f", $json, "-t", $short, "-i", $run],
     [$bindir . "/cdbInsertIovTag",
         "-j", $cdb, "-t", $tag, "-i", $run],
     [$bindir . "/syncMu3eDB0",
