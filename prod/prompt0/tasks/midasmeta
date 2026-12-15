@@ -4,7 +4,8 @@
 # The binary writes <raw file>.json beside the MIDAS file. That path is
 # what cdb_eventstuffv2 reads. A copy is also left under
 # slurm/storage1/mmeta/<run>/. An existing JSON skips the job
-# unless ./prompt -f (ctx force) is set.
+# unless ./prompt -f (ctx force) is set. A forced rerun renames that
+# JSON to <file>.json.bac before the job is submitted.
 use strict;
 use warnings;
 use File::Basename qw(basename);
@@ -39,6 +40,15 @@ if (!$ctx->{dry_run}) {
 }
 
 my $storage1 = "$ctx->{root}/slurm/storage1/mmeta";
+
+if (!$ctx->{dry_run} && $ctx->{force} && $json ne "" && -f $json) {
+    my $bac = "$json.bac";
+    rename($json, $bac) or do {
+        TaskLib::task_log($ctx, $name, "cannot rename $json to $bac: $!");
+        exit 2;
+    };
+    TaskLib::task_log($ctx, $name, "renamed $json -> $bac");
+}
 
 my $rc = SlurmBatch::run($ctx, {
     name    => $name,
