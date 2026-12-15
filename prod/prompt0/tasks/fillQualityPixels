@@ -5,8 +5,9 @@
 #   fillQualityPixels -j JSONCDB -g GT -t TAG -d PAYLOADS -c COMMENT \
 #       -f dqm_histos_XXXXX.root -r <raw>.json
 #
-# -t is cdb_pixelqualitylm_tag (the name written into the payload file).
-# -c is cdb_pixelqualitylm_comment. The binary appends the status documentation.
+# -t is cdb_pixelqualitylmv2_tag when set, otherwise cdb_pixelqualitylm_tag.
+# -c is the matching comment. The binary appends the status documentation.
+# -V 2 writes a pixelqualitylmv2_ payload. Without it the file is pixelqualitylm_.
 # -g is cdb_GT, the global tag used to read the CDB.
 # -r is the midasmeta JSON: the raw file path with ".json" appended.
 #
@@ -42,7 +43,11 @@ if (!-x $exe && !-f $exe) {
 }
 
 my $gt  = $ctx->{cdb_GT} // "";
-my $tag = $ctx->{cdb_pixelqualitylm_tag} // "";
+my $tag = $ctx->{cdb_pixelqualitylmv2_tag} // "";
+my $payload_v2 = ($tag ne "");
+if ($tag eq "") {
+    $tag = $ctx->{cdb_pixelqualitylm_tag} // "";
+}
 $tag = $gt if $tag eq "";
 my $jsondir = $ctx->{cdb_json} // "";
 if ($jsondir eq "") {
@@ -60,7 +65,9 @@ if ($meta ne "") {
 
 my $outputdir = TaskLib::expand_ctx($ctx, $ctx->{cdb_payload_dir} // "");
 $outputdir =~ s{/$}{};
-my $comment = $ctx->{cdb_pixelqualitylm_comment} // "";
+my $comment = $payload_v2
+    ? ($ctx->{cdb_pixelqualitylmv2_comment} // "")
+    : ($ctx->{cdb_pixelqualitylm_comment} // "");
 
 my @cmd = ($exe);
 push @cmd, "-j", $jsondir if $jsondir ne "";
@@ -70,6 +77,7 @@ push @cmd, "-f", $merged  if $merged ne "";
 push @cmd, "-r", $meta    if $meta ne "";
 push @cmd, "-d", $outputdir if $outputdir ne "";
 push @cmd, "-c", $comment if $comment ne "";
+push @cmd, "-V", "2" if $payload_v2;
 
 if ($ctx->{dry_run}) {
     TaskLib::task_log($ctx, $name, "would: (cd $rundir && @cmd)");
