@@ -214,9 +214,7 @@ router.get("/findOne/configs/:id", async (req, res) => {
 router.get("/findAll/globaltags", async (req, res) => {
   console.log("serving /findAll/globaltags");
   let collection = await db.collection("globaltags");
-  let results = await collection.find({})
-    .limit(50)
-    .toArray();
+  let results = await collection.find({}).toArray();
 
   res.send(results).status(200);
 });
