@@ -54,9 +54,9 @@ using namespace std;
 // Examples:
 // ---------
 // cd mu3eanca/run2026
-//    ./bin/fillQualityPixels -g datav7.1=2026V1 -t datav7.1=2026V0 \
-//    -j ~/data/mu3e/cdb/ -f ~/data/mu3e/run2026/mlzr/merged-dqm_histos_06163.root 
-//    -r datav6.4=2025V0-MidasMeta2025Data.root
+//    ./bin/fillQualityPixels -g datav9.0=2026V0 -t datav9.0=2026V0 
+//    -j ~/data/mu3e/cdb/ -f ~/data/mu3e/run2026/mlzr/v11/023/dqm_histos_23752.root 
+//    -d $CDB/payloads -r ~/data/mu3e/run2026/raw/023/run23752.mid.lz4.json
 //
 // Create _iov_1 payload:
 // moor>./bin/fillQualityPixels -i datav6.3=2025V0 -g datav6.4=2025V0 -j ~/data/mu3e/cdb/ -p 4
@@ -172,7 +172,7 @@ int main(int argc, char* argv[]) {
   string tag("datav6.3=2025V0");
   string igt("datav6.2=2025Beam");
   string outputdir("/data/experiment/mu3e/data/prod/prompt/cdb");
-  string rootMetaMidasFilename("nada.root");
+  string rootMetaMidasFilename("/Users/ursl/data/mu3e/run2026/raw/023/run23752.mid.lz4.json");
   string comment("no comment provided :-(");
 
   for (int i = 0; i < argc; i++) {
