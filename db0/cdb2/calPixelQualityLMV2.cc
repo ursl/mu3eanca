@@ -28,6 +28,14 @@ int calPixelQualityLMV2::linkQualAt(unsigned int chipid, unsigned int ilink) con
 
 
 // ----------------------------------------------------------------------
+const calPixelQualityLMV2::constants* calPixelQualityLMV2::getChipConstants(uint32_t chipid) const {
+  auto it = fMapConstants.find(chipid);
+  if (it == fMapConstants.end()) return nullptr;
+  return &it->second;
+}
+
+
+// ----------------------------------------------------------------------
 bool calPixelQualityLMV2::getNextID(uint32_t &ID) {
   if (fMapConstantsIt == fMapConstants.end()) {
     // -- reset

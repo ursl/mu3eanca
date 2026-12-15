@@ -64,13 +64,32 @@ public:
   // -- Contains: Good || Suspect || DeclaredBad || LVDSErrorLink || LVDSErrorOtherLink || LVDSErrorTopBottomEdge
   bool isLinkNotBad(unsigned int chipid, unsigned int ilink);
 
-  // -- this can be given only per chip
+  // -- this can be queried only per chip
   double getLVDSOverflowRate(unsigned int chipid);
-  // -- this can be given per link
+  // -- this can be queried per link
   double getLVDSErrorRate(unsigned int chipid, unsigned int ilink);
 
   int getCkdivend(unsigned int chipid);
   int getCkdivend2(unsigned int chipid);
+
+  struct constants {
+    uint32_t id;
+    std::vector<int> linkQual; // PD: size() == 3: 0=A, 1=B, 2=C, size() = 1: 0=M
+    std::map<int, char> mcol;
+    std::map<int, char> mpixel;
+    std::vector<double> lvdsErrorRate;
+    double overflowRatio;
+    std::string linkMask, linkMatrix;
+    uint32_t VNTimerDel, VPTimerDel, VNDAC, VPFoll, VNComp, VNHB, VPComp2, VPPump, VNLVDSDel, VNLVDS,
+             VNDcl, VPDcl, VNDelPreEmp, VPDelPreEmp, VNDelDcl, VPDelDcl, VNDelDclMux, VPDelDclMux,
+             VNVCO, VPVCO, VNOutPix, VPLoadPix, VNBiasPix, BLResDig, VNPix2, VPDAC, VPComp1, VNDel,
+             VNRegC, VNFollPix, VNFBPix, VNPix, ThRes, BLResPix, BiasBlock_on, Bandgap_on,
+             SelFast, timerend, ckdivend, ckdivend2,
+             vcal, BLPix, ThPix, ThHigh, ThLow, ThHigh2, ThLow2, Baseline, VDAC1, ref_Vss;
+  };
+
+  const constants* getChipConstants(uint32_t chipid) const;
+  
 
   int         getNpixWithStatus(unsigned int chipid, Status status);
   int         getNcolWithStatus(unsigned int chipid, Status status);
@@ -105,22 +124,6 @@ private:
     ",ui_VNRegC,ui_NFollPix,ui_NFBPix,ui_NPix,ui_ThRes,ui_BLResPix,ui_BiasBlock_on,ui_Bandgap_on"
     ",ui_SelFast,ui_timerend,ui_ckdivend,ui_ckdivend2"
     ",ui_vcal,ui_BLPix,ui_ThPix,ui_ThHigh,ui_ThLow,ui_ThHigh2,ui_ThLow2,ui_Baseline,ui_VDAC1,ui_ref_Vss"
-  };
-  // -- local and private
-  struct constants {
-    uint32_t id;
-    std::vector<int> linkQual; // PD: size() == 3: 0=A, 1=B, 2=C, size() = 1: 0=M
-    std::map<int, char> mcol;
-    std::map<int, char> mpixel;
-    std::vector<double> lvdsErrorRate;
-    double overflowRatio;
-    std::string linkMask, linkMatrix;
-    uint32_t VNTimerDel, VPTimerDel, VNDAC, VPFoll, VNComp, VNHB, VPComp2, VPPump, VNLVDSDel, VNLVDS,
-             VNDcl, VPDcl, VNDelPreEmp, VPDelPreEmp, VNDelDcl, VPDelDcl, VNDelDclMux, VPDelDclMux,
-             VNVCO, VPVCO, VNOutPix, VPLoadPix, VNBiasPix, BLResDig, VNPix2, VPDAC, VPComp1, VNDel, 
-             VNRegC, VNFollPix, VNFBPix, VNPix, ThRes, BLResPix, BiasBlock_on, Bandgap_on,
-             SelFast, timerend, ckdivend, ckdivend2,
-             vcal, BLPix, ThPix, ThHigh, ThLow, ThHigh2, ThLow2, Baseline, VDAC1, ref_Vss;
   };
 
   std::map<uint32_t, constants> fMapConstants;
