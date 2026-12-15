@@ -2,7 +2,7 @@
 #define CALPIXELQUALITYLMV2_h
 
 #include "calAbs.hh"
-#include "calPixelQualityStatus.hh"
+#include "PixelQualityStatus.hh"
 
 #include <map>
 #include <string>
@@ -17,7 +17,7 @@ class calPixelMask;
 // - link matrix and link mask
 // - all BIASDACS, VDACS, and a few CONFDACS
 // ----------------------------------------------------------------------
-class calPixelQualityLMV2 : public calAbs, public calPixelQualityStatus {
+class calPixelQualityLMV2 : public calAbs, public PixelQualityStatus {
 public:
   calPixelQualityLMV2() = default;
   calPixelQualityLMV2(cdbAbs *db);

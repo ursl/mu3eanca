@@ -2,7 +2,7 @@
 #define CALPIXELQUALITYLM_h
 
 #include "calAbs.hh"
-#include "calPixelQualityStatus.hh"
+#include "PixelQualityStatus.hh"
 
 #include <string>
 #include <map>
@@ -12,7 +12,7 @@ class calPixelMask;
 // ----------------------------------------------------------------------
 // pixel quality class using 3+1 link words and maps for dead cols and pixels 
 // ----------------------------------------------------------------------
-class calPixelQualityLM : public calAbs, public calPixelQualityStatus {
+class calPixelQualityLM : public calAbs, public PixelQualityStatus {
 public:
   calPixelQualityLM() = default;
   calPixelQualityLM(cdbAbs *db);

@@ -1,17 +1,18 @@
-#ifndef CALPIXELQUALITYSTATUS_h
-#define CALPIXELQUALITYSTATUS_h
+#ifndef PIXELQUALITYSTATUS_h
+#define PIXELQUALITYSTATUS_h
 
 #include <sstream>
 #include <string>
 
 // ----------------------------------------------------------------------
 // Shared by calPixelQualityLM and calPixelQualityLMV2.
+// This is a status enum, not a calibration class.
 // Unscoped enumerators are inherited, so calPixelQualityLM::Good
 // and calPixelQualityLMV2::Good name these values.
 // The static functions are found the same way:
 // calPixelQualityLM::statusToString and calPixelQualityLMV2::statusToString.
 // ----------------------------------------------------------------------
-struct calPixelQualityStatus {
+struct PixelQualityStatus {
   enum Status {
     ChipNotFound = -1,
     Good = 0,
