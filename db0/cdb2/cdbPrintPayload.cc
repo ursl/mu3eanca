@@ -31,7 +31,7 @@ static void printPixelQualityLMV2Stats(calPixelQualityLMV2 *cpq) {
       if (cpq->getColStatus(id, icol) != calPixelQualityLM::Good) nBadColumns++;
     }
     double lvdsOverflowRate = cpq->getLVDSOverflowRate(id);
-    for (int ilink = 0; ilink < 3; ilink++) {
+    for (int ilink = 0; ilink < cpq->getNLinks(id); ++ilink) {
       if (cpq->getLinkStatus(id, ilink) == calPixelQualityLM::Good) nGoodLinks++;
       if (cpq->getLinkStatus(id, ilink) == calPixelQualityLM::Masked) nMaskedLinks++;
       if (cpq->isLinkDead(id, ilink)) nDeadLinks++;
@@ -40,8 +40,8 @@ static void printPixelQualityLMV2Stats(calPixelQualityLMV2 *cpq) {
     }
     nNoisyPixels += cpq->getNpixWithStatus(id, calPixelQualityLM::Noisy);
     nGoodPixels += cpq->getNpixWithStatus(id, calPixelQualityLM::Good);
-    nDeadPixels += cpq->getNpixWithStatus(id, calPixelQualityLM::NoHits);
-    nSuspectPixels += cpq->getNpixWithStatus(id, calPixelQualityLM::Suspect);
+    nDeadPixels += cpq->getNpixWithStatus(id, calPixelQualityLM::NoHits, true);
+    nSuspectPixels += cpq->getNpixWithStatus(id, calPixelQualityLM::Suspect, true);
     if (lvdsOverflowRate > 0.) cout << "chipID: " << id << " LVDS overflow rate: " << lvdsOverflowRate << endl;
   }
   cout << "nChips: " << nChips << " nGoodLinks: " << nGoodLinks << " nMaskedLinks: " << nMaskedLinks
