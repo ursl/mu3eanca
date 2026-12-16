@@ -47,14 +47,16 @@ using namespace std;
 // (0) Based on 2025 version
 // (1) Dead/problematic links are determined based on average (per-link) hits
 // (2) Dead/problematic columns are determined based on average (per-column) hits 
-// (3) Noisy pixels are determined on hit counts being larger than 10*sigma of the average (per-pixel) hits. 
+// (3) Noisy pixels are determined on hit counts being larger than 10*sigma of the median (per-pixel) hits. 
 // (4) If more than 40 of the pixels in a column are noisy, the entire column is flagged as suspect.
+//     On beam data, a pixel below the lower threshold (median - 10*sigma) is Suspect,
+//     and a pixel with no hits is NoHits.
 // (5) Since columns do not have a quality flag, both dead and suspect columns simply appear as "bad" columns
 // 
 // Examples:
 // ---------
 // cd mu3eanca/run2026
-//    ./bin/fillQualityPixels -g datav9.0=2026V0 -t datav9.0=2026V0 
+//    ./bin/fillQualityPixels -g datav9.0=2026V0 -t datav9.0=2026V0 -c "testing"
 //    -j ~/data/mu3e/cdb/ -f ~/data/mu3e/run2026/mlzr/v11/023/dqm_histos_23752.root 
 //    -d $CDB/payloads -r ~/data/mu3e/run2026/raw/023/run23752.mid.lz4.json
 //
@@ -166,7 +168,7 @@ int main(int argc, char* argv[]) {
   };
  
   // -- command line arguments
-  int verbose(0), mode(1), printMode(0), payloadVersion(1);
+  int verbose(0), mode(1), printMode(0);
   // note: mode = 1 PixelQuality, 2 PixelQualityV, 3 PixelQualityM
   string jsondir(JSONDIR), filename("nada.root");
   string tag("datav6.3=2025V0");
@@ -186,7 +188,6 @@ int main(int argc, char* argv[]) {
     if (!strcmp(argv[i], "-p"))      {printMode = atoi(argv[++i]);}
     if (!strcmp(argv[i], "-r"))      {rootMetaMidasFilename = argv[++i];}
     if (!strcmp(argv[i], "-v"))      {verbose = atoi(argv[++i]);}
-    if (!strcmp(argv[i], "-V"))      {payloadVersion = atoi(argv[++i]);}
   }
   
 
@@ -326,9 +327,6 @@ int main(int argc, char* argv[]) {
   
   // ckdivend2 when the MIDAS JSON did not carry one.
   int ckdivend2Default = (run < 3098) ? 15 : 31;
-  if (payloadVersion != 2) {
-    cout << "fillQualityPixels writes pixelqualitylmv2 (-V " << payloadVersion << " ignored)" << endl;
-  }
 
   string hash = string("tag_pixelqualitylmv2_") + tag + string("_iov_") + to_string(run);
   
@@ -580,7 +578,7 @@ void writeV2Chip(ofstream &ofs, int chipID, const AsicInfo &ai,
 
 // ----------------------------------------------------------------------
 // Link quality from the hitmap and the MIDAS metadata.
-// Vertex: three qualities A, B, C. Layer 3: one quality M.
+// Vertex: three links A, B, C. Layer 3: one link M.
 // overflowRatio is overflow/nhits, 0 when there is no overflow, 9.99e99 when overflow dominates.
 bool determineBrokenLinks(TH2 *h, vector<int> &links, double &overflowRatio) {
   bool DBX(false);
@@ -596,25 +594,22 @@ bool determineBrokenLinks(TH2 *h, vector<int> &links, double &overflowRatio) {
   const bool single = isSingleLink(ai, chipID);
 
   overflowRatio = 0.;
-  {
-    int iOverFlow = static_cast<int>(h->Integral(1, 256, 251, 252));
-    double nhits = h->Integral(1, 256, 1, 250);
-    if (iOverFlow > 0) {
-      if (nhits <= 0. || iOverFlow > nhits) overflowRatio = 9.99e99;
-      else overflowRatio = static_cast<double>(iOverFlow) / nhits;
-    }
+  int iOverFlow = static_cast<int>(h->Integral(1, 256, 251, 252));
+  double nhits = h->Integral(1, 256, 1, 250);
+  if (iOverFlow > 0) {
+    if (nhits <= 0. || iOverFlow > nhits) overflowRatio = 9.99e99;
+    else overflowRatio = static_cast<double>(iOverFlow) / nhits;
   }
 
-  // -- allow ignoring Midas meta data for layer 3 (globalID missing)
-  bool MMDvalid(true);
-  //  if (chipID >= 2055) MMDvalid = false;
+  const bool inMeta = (iinfo != gRunInfoMap.end());
+  const int nlink = single ? 1 : 3;
 
   if (DBX) cout << "XXX chipID = " << chipID << " single = " << single
+                << " inMeta = " << inMeta
                 << " linkMask = " << ai.linkMask << " linkMatrix = " << ai.linkMatrix << endl;
 
   auto pushQual = [&](int q) {
-    int n = single ? 1 : 3;
-    for (int i = 0; i < n; ++i) links.push_back(q);
+    for (int i = 0; i < nlink; ++i) links.push_back(q);
   };
 
   // -- hand-curated list to avoid getting lost in algorithmic nightmares
@@ -624,218 +619,134 @@ bool determineBrokenLinks(TH2 *h, vector<int> &links, double &overflowRatio) {
     return false;
   }
 
-  if (single) {
-    int status = calPixelQualityLMV2::Good;
-    double nHits = h->Integral(1, 256, 1, 250);
-    int mask = ai.abcLinkMask[0];
-    if (nHits < 1) status = calPixelQualityLMV2::NoHits;
-    if (MMDvalid && (mask == 0 || mask == 9)) status = calPixelQualityLMV2::Masked;
-    if (MMDvalid && ai.abcLinkErrs[0] > kLvdsBadHz) status = calPixelQualityLMV2::LVDSErrorLink;
-    if (status == calPixelQualityLMV2::Good && nHits > 0) {
-      TH1D *hmean = new TH1D("hmeanM", "hmeanM", 256, 0, 256);
-      for (int i = 1; i <= 256; ++i) {
-        TH1D *py = h->ProjectionY("pyM", i, i);
-        if (py->GetSumOfWeights() > 0) hmean->Fill(py->GetMean());
-        delete py;
-      }
-      if (hmean->GetEntries() > 0) {
-        double mean = hmean->GetMean();
-        if (mean < 10 || mean > 245) status = calPixelQualityLMV2::LVDSErrorTopBottomEdge;
-      }
-      delete hmean;
-    }
-    links.push_back(status);
-    return status != calPixelQualityLMV2::NoHits
-        && status != calPixelQualityLMV2::Masked
-        && status != calPixelQualityLMV2::DeclaredBad;
-  }
-  
-  // -- completely masked chip
-  if (MMDvalid && 0 == ai.abcLinkMask[0]
-      && 0 == ai.abcLinkMask[1]
-      && 0 == ai.abcLinkMask[2]) {
-    links.push_back(calPixelQualityLMV2::Masked);
-    links.push_back(calPixelQualityLMV2::Masked);
-    links.push_back(calPixelQualityLMV2::Masked);
+  // Absent from the MIDAS file. Not the same as mask 0.
+  if (!inMeta) {
+    pushQual(calPixelQualityLMV2::NoMetadata);
     return false;
   }
 
-  // -- completely dead chips
-  double nLinkA = h->Integral(1, 88, 1, 250);
-  double nLinkB = h->Integral(89, 172, 1, 250);
-  double nLinkC = h->Integral(173, 256, 1, 250);
-  vector<double> vLink = {nLinkA, nLinkB, nLinkC};
-  double nLinkAverage = (nLinkA + nLinkB + nLinkC)/3.;
-  if (DBX) cout << "  nLinkA = " << nLinkA << " nLinkB = " << nLinkB << " nLinkC = " << nLinkC << " nLinkAverage = " << nLinkAverage << endl;
-  if (nLinkA < 1 && nLinkB < 1 && nLinkC < 1) {
-    links.push_back(calPixelQualityLMV2::NoHits);
-    links.push_back(calPixelQualityLMV2::NoHits);
-    links.push_back(calPixelQualityLMV2::NoHits);
-    return false;
-  }
-
-  // -- check individual links. i = 0,1,2 is sensor A, B, C.
-  //    Mask and rate live at the right-hand index of that letter.
-  int lkStatus[4] = {0, 0, 0, 0};
-  int nBadLinks(0);
-  int badChip = -1;
-  bool badLink[3] = {false, false, false};
+  // Surviving status, highest first:
+  //   unmasked + (rate > kLvdsBadHz or 'E') -> this link LVDSErrorLink,
+  //     every other link LVDSErrorOtherLink, and those are left unchanged
+  //   masked + (rate or 'E') -> LVDSErrorLink
+  //   masked, no LVDS -> Masked
+  //   unmasked, no LVDS, edge-mean pattern -> LVDSErrorTopBottomEdge
+  //   no hits -> NoHits, otherwise Good
+  // 'E' is a matrix letter that is not A, B, or C. letterToIndex fails for it.
+  // A,B,C sit at right-hand slots 2,1,0 in a 3-character matrix.
+  static const int kSlot[3] = {2, 1, 0};
   static const char kSensor[3] = {'A', 'B', 'C'};
-  for (int i = 0; i < 3; ++i) {
-    int idx = -1;
-    if (MMDvalid && !ai.letterToIndex(kSensor[i], idx)) {
-      if (DBX) cout << "Chip " << chipID << " sensor " << kSensor[i] << " unmapped " << idx << endl;
-      lkStatus[i] = calPixelQualityLMV2::LVDSErrorLink;
-      continue;
-    }
-    if (vLink[i] < 1) lkStatus[i] = calPixelQualityLMV2::NoHits;
-    if (MMDvalid && 0 == ai.abcLinkMask[idx]) lkStatus[i] = calPixelQualityLMV2::Masked;
-    if (MMDvalid && 9 == ai.abcLinkMask[idx]) lkStatus[i] = calPixelQualityLMV2::Masked;
-    if (MMDvalid && ai.abcLinkErrs[idx] > kLvdsBadHz) lkStatus[i] = calPixelQualityLMV2::LVDSErrorLink;
-    // -- if LVDS error rate is high and link is not masked, set to badChip!
-    if (MMDvalid && ai.abcLinkErrs[idx] > kLvdsBadHz && 1 == ai.abcLinkMask[idx]) {
-      badChip = 1;
-      ++nBadLinks;
-      badLink[i] = true;
-    }
-  }
- 
-  if (DBX) {
-    for (int i = 0; i < 3; ++i) {
-      int idx = -1;
-      bool mapped = ai.letterToIndex(kSensor[i], idx);
-      if (DBX) cout << "Chip " << chipID << " sensor " << kSensor[i] << " status = " << lkStatus[i]
-         << " idx = " << (mapped ? idx : -1)
-         << " mask = " << (mapped ? ai.abcLinkMask[idx] : -1)
-         << " errs = " << (mapped ? ai.abcLinkErrs[idx] : -1)
-         << " badLink = " << badLink[i]
-         << endl;
-    }
-  }
+  static const int kX1[3] = {1, 89, 173};
+  static const int kX2[3] = {88, 172, 256};
 
-  // -- badChip is true for unmasked links with LVDS error rates > kLvdsBadHz Hz. 
-  //    These leak into other matrices.
-  if (badChip >= 0) {    
-    cout << "ZZZZZZZZZZZZZZZZZZZZZZZZZZZZ gID = " << chipID 
-         << " badChip = " << badChip << " lkStatus = " << lkStatus[0] 
-         << " " << lkStatus[1] << " " << lkStatus[2] << " " << lkStatus[3] << endl;
-    for (int i = 0; i < 3; ++i) {
-      if (badLink[i]) {
-        lkStatus[i] = calPixelQualityLMV2::LVDSErrorLink;
-      } else {
-        // -- do not override 9 status (masked link stays masked)
-        if (lkStatus[i] != calPixelQualityLMV2::Masked) {
-          lkStatus[i] = calPixelQualityLMV2::LVDSErrorOtherLink;
-        }
-        // -- if masked link has hits, set to bad
-        if (calPixelQualityLMV2::Masked == lkStatus[i] && vLink[i] > 0) {
-          lkStatus[i] = calPixelQualityLMV2::LVDSErrorTopBottomEdge;
-        }
-      }
+  auto columnEdge = [&](int x1, int x2, double hits) {
+    if (hits < 1) return false;
+    TH1D *hmean = new TH1D("hmeanLink", "hmeanLink", 256, 0, 256);
+    for (int ix = x1; ix <= x2; ++ix) {
+      TH1D *py = h->ProjectionY("pyLink", ix, ix);
+      if (py->GetSumOfWeights() > 0) hmean->Fill(py->GetMean());
+      delete py;
     }
-  }
-
-  // -- hits piled at the top or bottom edge. Only a sensor that is still
-  //    Good is marked; E, mask, and a high LVDS rate stay as they are.
-  if (0) {
-    // -- this is not a good approach: A sufficiently noisy edge pixel will disable the entire link!
-    vector<double> vLinkMeanY;
-    vLinkMeanY.push_back(h->ProjectionY("A", 1, 88)->GetMean());
-    vLinkMeanY.push_back(h->ProjectionY("B", 89, 172)->GetMean());
-    vLinkMeanY.push_back(h->ProjectionY("C", 173, 256)->GetMean());
-
-    badChip = -1;
-    if (nLinkA > 0 && (vLinkMeanY[0] < 10 || vLinkMeanY[0] > 245)) badChip = 1;
-    if (nLinkB > 0 && (vLinkMeanY[1] < 10 || vLinkMeanY[1] > 245)) badChip = 2;
-    if (nLinkC > 0 && (vLinkMeanY[2] < 10 || vLinkMeanY[2] > 245)) badChip = 3;
-    if (badChip > 0) {
-      cout << "ZZZZZZZZZZZZZZZZZZZZZZZZZZZZ gID = " << chipID 
-          << " badChip = " << badChip
-          << " vLinkMeanY = " << vLinkMeanY[0] << " " << vLinkMeanY[1] << " " << vLinkMeanY[2]
-          << " lkStatus = " << lkStatus[0] << " " << lkStatus[1] << " " << lkStatus[2] << " " << lkStatus[3]
-          << endl;
-      const double nHits[3] = {nLinkA, nLinkB, nLinkC};
-      const bool atEdge[3] = {
-        nHits[0] > 0 && (vLinkMeanY[0] < 10 || vLinkMeanY[0] > 245),
-        nHits[1] > 0 && (vLinkMeanY[1] < 10 || vLinkMeanY[1] > 245),
-        nHits[2] > 0 && (vLinkMeanY[2] < 10 || vLinkMeanY[2] > 245)
-      };
-      for (int i = 0; i < 3; ++i) {
-        if (atEdge[i] && lkStatus[i] == calPixelQualityLMV2::Good) {
-          lkStatus[i] = calPixelQualityLMV2::LVDSErrorTopBottomEdge;
-        }
-      }
+    bool edge = false;
+    if (hmean->GetEntries() > 0) {
+      double mean = hmean->GetMean();
+      edge = (mean < 10 || mean > 245);
     }
-  }
-
-  if (1) {
-    // -- this is a different approach: Check for noisy pixels at the top and bottom edge
-    vector<double> vLinkMeanY;
-    TH1D *hmean = new TH1D("hmean", "hmean", 256, 0, 256);
-    for (int i = 1; i <= 88; ++i) {
-      TH1D *hA = h->ProjectionY("A", i, i);
-      if (hA->GetSumOfWeights() > 0) {
-        double mean = hA->GetMean();
-        hmean->Fill(mean);
-      }
-      delete hA;
-    }
-    vLinkMeanY.push_back(hmean->GetMean());
-
-    hmean->Reset();
-    for (int i = 89; i <= 172; ++i) {
-      TH1D *hB = h->ProjectionY("B", i, i);
-      if (hB->GetSumOfWeights() > 0) {
-        double mean = hB->GetMean();
-        hmean->Fill(mean);
-      }
-      delete hB;
-    }
-    vLinkMeanY.push_back(hmean->GetMean());
-
-    hmean->Reset();
-    for (int i = 173; i <= 256; ++i) {
-      TH1D *hC = h->ProjectionY("C", i, i);
-      if (hC->GetSumOfWeights() > 0) {
-        double mean = hC->GetMean();
-        hmean->Fill(mean);
-      }
-      delete hC;
-    }
-    vLinkMeanY.push_back(hmean->GetMean());
-
     delete hmean;
-    badChip = -1;
-    if (nLinkA > 0 && (vLinkMeanY[0] < 10 || vLinkMeanY[0] > 245)) badChip = 1;
-    if (nLinkB > 0 && (vLinkMeanY[1] < 10 || vLinkMeanY[1] > 245)) badChip = 2;
-    if (nLinkC > 0 && (vLinkMeanY[2] < 10 || vLinkMeanY[2] > 245)) badChip = 3;
-    if (badChip > 0) {
-      cout << "ZZZZZZZZZZZZZZZZZZZZZZZZZZZZ gID = " << chipID 
-          << " badChip = " << badChip
-          << " vLinkMeanY = " << vLinkMeanY[0] << " " << vLinkMeanY[1] << " " << vLinkMeanY[2]
-          << " lkStatus = " << lkStatus[0] << " " << lkStatus[1] << " " << lkStatus[2] << " " << lkStatus[3]
-          << endl;
-      const double nHits[3] = {nLinkA, nLinkB, nLinkC};
-      const bool atEdge[3] = {
-        nHits[0] > 0 && (vLinkMeanY[0] < 10 || vLinkMeanY[0] > 245),
-        nHits[1] > 0 && (vLinkMeanY[1] < 10 || vLinkMeanY[1] > 245),
-        nHits[2] > 0 && (vLinkMeanY[2] < 10 || vLinkMeanY[2] > 245)
-      };
-      for (int i = 0; i < 3; ++i) {
-        if (atEdge[i] && lkStatus[i] == calPixelQualityLMV2::Good) {
-          lkStatus[i] = calPixelQualityLMV2::LVDSErrorTopBottomEdge;
-        }
+    return edge;
+  };
+
+  bool isE[3] = {false, false, false};
+  bool masked[3] = {false, false, false};
+  bool unmasked[3] = {false, false, false};
+  bool highRate[3] = {false, false, false};
+  bool edge[3] = {false, false, false};
+  double hits[3] = {0, 0, 0};
+
+  if (single) {
+    hits[0] = h->Integral(1, 256, 1, 250);
+    isE[0] = (ai.abcLinkMatrix[0] == 'E');
+    int mask = ai.abcLinkMask[0];
+    masked[0] = (mask == 0);
+    unmasked[0] = (mask == 1);
+    highRate[0] = (ai.abcLinkErrs[0] > kLvdsBadHz);
+    edge[0] = columnEdge(1, 256, hits[0]);
+  } else {
+    for (int i = 0; i < 3; ++i) {
+      hits[i] = h->Integral(kX1[i], kX2[i], 1, 250);
+      int idx = -1;
+      if (ai.letterToIndex(kSensor[i], idx)) {
+        isE[i] = false;
+      } else {
+        isE[i] = true;
+        idx = kSlot[i];
       }
+      int mask = ai.abcLinkMask[idx];
+      masked[i] = (mask == 0);
+      unmasked[i] = (mask == 1);
+      highRate[i] = (ai.abcLinkErrs[idx] > kLvdsBadHz);
+      edge[i] = columnEdge(kX1[i], kX2[i], hits[i]);
     }
-
-
-
   }
-  
-  links.push_back(lkStatus[0]);
-  links.push_back(lkStatus[1]);
-  links.push_back(lkStatus[2]);
 
+  int lkStatus[3] = {
+    calPixelQualityLMV2::Good,
+    calPixelQualityLMV2::Good,
+    calPixelQualityLMV2::Good
+  };
+  bool frozen[3] = {false, false, false};
+  bool ownUnmaskedLvds[3] = {false, false, false};
+  bool anyUnmaskedLvds = false;
+  for (int i = 0; i < nlink; ++i) {
+    ownUnmaskedLvds[i] = unmasked[i] && (highRate[i] || isE[i]);
+    if (ownUnmaskedLvds[i]) anyUnmaskedLvds = true;
+  }
+  for (int i = 0; i < nlink; ++i) {
+    if (ownUnmaskedLvds[i]) {
+      lkStatus[i] = calPixelQualityLMV2::LVDSErrorLink;
+      frozen[i] = true;
+    } else if (anyUnmaskedLvds) {
+      lkStatus[i] = calPixelQualityLMV2::LVDSErrorOtherLink;
+      frozen[i] = true;
+    }
+  }
+  for (int i = 0; i < nlink; ++i) {
+    if (frozen[i]) continue;
+    if (masked[i] && (highRate[i] || isE[i])) {
+      lkStatus[i] = calPixelQualityLMV2::LVDSErrorLink;
+      frozen[i] = true;
+    }
+  }
+  for (int i = 0; i < nlink; ++i) {
+    if (frozen[i]) continue;
+    if (masked[i]) {
+      lkStatus[i] = calPixelQualityLMV2::Masked;
+      frozen[i] = true;
+    }
+  }
+  for (int i = 0; i < nlink; ++i) {
+    if (frozen[i]) continue;
+    if (unmasked[i] && edge[i]) {
+      lkStatus[i] = calPixelQualityLMV2::LVDSErrorTopBottomEdge;
+      frozen[i] = true;
+    }
+  }
+  for (int i = 0; i < nlink; ++i) {
+    if (frozen[i]) continue;
+    lkStatus[i] = (hits[i] < 1) ? calPixelQualityLMV2::NoHits : calPixelQualityLMV2::Good;
+  }
+
+  if (DBX) {
+    cout << "chipID = " << chipID;
+    for (int i = 0; i < nlink; ++i) {
+      cout << " [" << i << "]=" << lkStatus[i]
+           << " E=" << isE[i] << " mask=" << masked[i]
+           << " rate=" << highRate[i] << " hits=" << hits[i];
+    }
+    cout << endl;
+  }
+
+  for (int i = 0; i < nlink; ++i) links.push_back(lkStatus[i]);
   return true;
 }
 
@@ -885,37 +796,53 @@ void determineDeadColumns(TH2 *h, vector<int> &columns, vector<int> &links) {
 // ----------------------------------------------------------------------
 void determineNoisyPixels(TH2 *h, vector<int> &noisyPixels, vector<int> &columns, vector<int> &links) {
   bool DBX(false);
-  bool DODEADPIX(false);
+  // columns is (column, status) pairs. Match the column, not a status value.
+  auto columnListed = [](const vector<int>& cols, int col) {
+    for (size_t i = 0; i + 1 < cols.size(); i += 2) {
+      if (cols[i] == col) return true;
+    }
+    return false;
+  };
 
   // -- the histogram still used to provide the chip name
   string schip = h->GetName();
   replaceAll(schip, "hitmap_perChip_", "");
   int chipID = ::stoi(schip);
 
-  int chipCnt = h->GetSumOfWeights();
-  int npix(0);
+  // -- Occupied pixels only. Empty pixels would put the median at zero on a sparse chip.
+  vector<double> hitCounts;
   for (int ix = 1; ix <= h->GetNbinsX(); ++ix) {
     for (int iy = 1; iy <= h->GetNbinsY(); ++iy) {
-      if (h->GetBinContent(ix,iy) > 0) ++npix;
+      double nhits = h->GetBinContent(ix, iy);
+      if (nhits > 0.) hitCounts.push_back(nhits);
     }
   }
-  if (DBX) cout << "chipID = " << h->GetName() << " chipCnt =  " << chipCnt << " for npix = " << npix << endl;
+  const int npix = static_cast<int>(hitCounts.size());
+  if (DBX) cout << "chipID = " << h->GetName() << " npix = " << npix << endl;
   if (npix > 0) {
-    // -- noise threshold to be 10 x sigma above the mean hit number per pixel
+    // -- noise threshold is 10 x sigma above the median hit number per occupied pixel
     double NSIGMA(10.0);
-    // -- if more than SUSPECTFRACTION of the pixel in a column are noisy, flag the entire column as suspect
+    // -- if more than SUSPECTMAXIMUM pixels in a column are noisy, flag the entire column as suspect
     double SUSPECTMAXIMUM(40);
-    double meanHits  = static_cast<double>(chipCnt)/npix;
-    // -- this is WRONG and biased by noisy pixels
-    double meanHitsE = TMath::Sqrt(meanHits);
-    double noiseThr  = meanHits + NSIGMA*meanHitsE;
-    double noiseThr2  = meanHits - NSIGMA*meanHitsE;
+    const int mid = npix / 2;
+    nth_element(hitCounts.begin(), hitCounts.begin() + mid, hitCounts.end());
+    double medianHits = hitCounts[mid];
+    if ((npix % 2) == 0) {
+      double lower = *max_element(hitCounts.begin(), hitCounts.begin() + mid);
+      medianHits = 0.5 * (lower + medianHits);
+    }
+    // Poisson width of that median. The median is not pulled up by the noisy tail.
+    double medianHitsE = TMath::Sqrt(medianHits);
+    double noiseThr  = medianHits + NSIGMA*medianHitsE;
+    double noiseThr2  = medianHits - NSIGMA*medianHitsE;
     if (noiseThr2 < 0.) noiseThr2 = 1.;
-    if (meanHits > 0.) {
-      if (DBX) cout << "meanHits = " << meanHits << " +/- " << meanHitsE << " noise threshold = " << noiseThr << endl;
+    if (medianHits > 0.) {
+      if (DBX) cout << "medianHits = " << medianHits << " +/- " << medianHitsE
+                    << " noise threshold = " << noiseThr << endl;
     }
     int nNoisyPix(0);
-    int nDeadPix(0);
+    int nNoHits(0);
+    int nSuspect(0);
     int colNoisyPixels(0);
     for (int ix = 1; ix <= h->GetNbinsX(); ++ix) {
       colNoisyPixels = 0;
@@ -935,23 +862,6 @@ void determineNoisyPixels(TH2 *h, vector<int> &noisyPixels, vector<int> &columns
           noisyPixels.push_back(1);  
           if (DBX) {
             cout << "  noisy pixel at icol/irow = " << ix-1 << "/" << iy-1  << " nhits = " << nhits << endl;
-          }
-        }
-        if (DODEADPIX && (nhits < noiseThr2)) {
-          // -- check if pixel is in dead column
-          if (find(columns.begin(), columns.end(), ix-1) != columns.end()) {
-            continue;
-          }
-          // -- check if pixel is in dead link
-          if (linkCoversColumn(links, ix)) {
-            continue;
-          }
-          ++nDeadPix;
-          noisyPixels.push_back(ix-1);
-          noisyPixels.push_back(iy-1);
-          noisyPixels.push_back(9);  
-          if (DBX) {
-            cout << "  dead pixel at icol/irow = " << ix-1 << "/" << iy-1  << " nhits = " << nhits << endl;
           }
         }
       }
@@ -977,8 +887,32 @@ void determineNoisyPixels(TH2 *h, vector<int> &noisyPixels, vector<int> &columns
         }
       }
 
+      // A listed column is already dead or suspect. Low pixels are beam-only,
+      // and they are stored after the noisy-column removal so that removal
+      // only drops the noisy pixels of this column.
+      if (gIsBeam && !columnListed(columns, ix - 1)) {
+        for (int iy = 1; iy <= h->GetNbinsY(); ++iy) {
+          double nhits = h->GetBinContent(ix, iy);
+          int qual = -1;
+          if (nhits < 1.) qual = calPixelQualityLMV2::NoHits;
+          else if (nhits < noiseThr2) qual = calPixelQualityLMV2::Suspect;
+          if (qual < 0) continue;
+          if (qual == calPixelQualityLMV2::NoHits) ++nNoHits;
+          else ++nSuspect;
+          noisyPixels.push_back(ix - 1);
+          noisyPixels.push_back(iy - 1);
+          noisyPixels.push_back(qual);
+          if (DBX) {
+            cout << "  low pixel at icol/irow = " << ix - 1 << "/" << iy - 1
+                 << " nhits = " << nhits << " qual = " << qual << endl;
+          }
+        }
+      }
+
     }
-    if (DBX) cout << "  -> nNoisyPixel = " << nNoisyPix << " nDeadPix = " << nDeadPix << endl;
+    if (DBX) cout << "  -> nNoisyPixel = " << nNoisyPix
+                  << " nNoHits = " << nNoHits
+                  << " nSuspect = " << nSuspect << endl;
   }
 }
 
@@ -1048,7 +982,6 @@ void printRunInfoMap() {
          << " linkMatrix=" << ai.linkMatrix
          << " linkMask=" << ai.linkMask;
     for (int link = 0; link < 3; ++link) {
-      if (ai.abcLinkMask[link] == 9) continue;
       char letter = '?';
       bool mapped = ai.indexToLetter(link, letter);
       bool bad = !mapped || linkIsBad(ai, link);
