@@ -23,7 +23,8 @@ static void printPixelQualityLMV2Stats(calPixelQualityLMV2 *cpq) {
   cpq->resetIterator();
   uint32_t id;
   int nGoodLinks(0), nMaskedLinks(0), nDeadLinks(0), nStatus4Links(0), nStatus5Links(0);
-  int nChips(0), nBadColumns(0), nNoisyPixels(0), nGoodPixels(0);
+  int nChips(0), nBadColumns(0), nNoisyPixels(0), nGoodPixels(0), nDeadPixels(0);
+  int nSuspectPixels(0);
   while (cpq->getNextID(id)) {
     nChips++;
     for (int icol = 0; icol < 256; icol++) {
@@ -39,11 +40,15 @@ static void printPixelQualityLMV2Stats(calPixelQualityLMV2 *cpq) {
     }
     nNoisyPixels += cpq->getNpixWithStatus(id, calPixelQualityLM::Noisy);
     nGoodPixels += cpq->getNpixWithStatus(id, calPixelQualityLM::Good);
+    nDeadPixels += cpq->getNpixWithStatus(id, calPixelQualityLM::NoHits);
+    nSuspectPixels += cpq->getNpixWithStatus(id, calPixelQualityLM::Suspect);
     if (lvdsOverflowRate > 0.) cout << "chipID: " << id << " LVDS overflow rate: " << lvdsOverflowRate << endl;
   }
   cout << "nChips: " << nChips << " nGoodLinks: " << nGoodLinks << " nMaskedLinks: " << nMaskedLinks
        << " nDeadLinks: " << nDeadLinks << " nStatus4Links: " << nStatus4Links << " nStatus5Links: " << nStatus5Links
-       << " nBadColumns: " << nBadColumns << " nNoisyPixels: " << nNoisyPixels << " nGoodPixels: " << nGoodPixels << endl;
+       << " nBadColumns: " << nBadColumns 
+       << " nGoodPixels: " << nGoodPixels << " nNoisyPixels: " << nNoisyPixels 
+       << " nDeadPixels: " << nDeadPixels << " nSuspectPixels: " << nSuspectPixels << endl;
 }
 
 // ----------------------------------------------------------------------
