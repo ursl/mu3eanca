@@ -34,6 +34,16 @@ const calPixelQualityLMV2::constants* calPixelQualityLMV2::getChipConstants(uint
   return &it->second;
 }
 
+// ----------------------------------------------------------------------
+string calPixelQualityLMV2::getLinkMask(unsigned int chipid) const {
+  return fMapConstants.at(chipid).linkMask;
+}
+
+
+// ----------------------------------------------------------------------
+string calPixelQualityLMV2::getLinkMatrix(unsigned int chipid) const {
+  return fMapConstants.at(chipid).linkMatrix;
+}
 
 // ----------------------------------------------------------------------
 bool calPixelQualityLMV2::getNextID(uint32_t &ID) {
@@ -429,7 +439,8 @@ bool calPixelQualityLMV2::isLinkDead(unsigned int chipid, unsigned int ilink) {
     return true; // -- chip not found
   }
   int qual = linkQualAt(chipid, ilink);
-  if ((qual == Status::DeadChip) || (qual == Status::NoHits) || (qual == Status::Masked)) {
+  if ((qual == Status::DeadChip) || (qual == Status::NoHits)
+      || (qual == Status::Masked) || (qual == Status::NoMetadata)) {
     return true;
   }
   return false;

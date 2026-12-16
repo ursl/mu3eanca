@@ -53,7 +53,7 @@ public:
   // -- true if all three (or 1) links are "notbad"
   bool isChipNotBad(unsigned int chipid);
 
-  // -- true if link is dead (7,8,9), i.e. DeadChip, NoHits, Masked
+  // -- true if link is dead (7,8,9,10), i.e. DeadChip, NoHits, Masked, NoMetadata
   bool isLinkDead(unsigned int chipid, unsigned int ilink);
   // -- true if link has non-zero status, i.e. Suspect, DeclaredBad, LVDSErrorLink, LVDSErrorOtherLink, LVDSErrorTopBottomEdge, DeadChip, NoHits, Masked
   bool isLinkBad(unsigned int chipid, unsigned int ilink);
@@ -71,6 +71,8 @@ public:
 
   int getCkdivend(unsigned int chipid);
   int getCkdivend2(unsigned int chipid);
+  std::string getLinkMask(unsigned int chipid) const;
+  std::string getLinkMatrix(unsigned int chipid) const;
 
   struct constants {
     uint32_t id;

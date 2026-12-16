@@ -24,7 +24,8 @@ struct PixelQualityStatus {
     LVDSErrorTopBottomEdge = 6,
     DeadChip = 7,
     NoHits = 8,
-    Masked = 9
+    Masked = 9,
+    NoMetadata = 10
   };
 
   // -- Update this when adding new Status values.
@@ -41,6 +42,7 @@ struct PixelQualityStatus {
       case DeadChip: return "DeadChip";
       case NoHits: return "NoHits";
       case Masked: return "Masked";
+      case NoMetadata: return "NoMetadata";
       default: return "Unknown";
     }
   }
@@ -57,7 +59,8 @@ struct PixelQualityStatus {
       LVDSErrorTopBottomEdge,
       DeadChip,
       NoHits,
-      Masked
+      Masked,
+      NoMetadata
     };
 
     std::stringstream ss;
