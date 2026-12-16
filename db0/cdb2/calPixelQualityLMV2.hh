@@ -55,7 +55,7 @@ public:
 
   // -- true if link is dead (7,8,9,10), i.e. DeadChip, NoHits, Masked, NoMetadata
   bool isLinkDead(unsigned int chipid, unsigned int ilink);
-  // -- true if link has non-zero status, i.e. Suspect, DeclaredBad, LVDSErrorLink, LVDSErrorOtherLink, LVDSErrorTopBottomEdge, DeadChip, NoHits, Masked
+  // -- true if link has non-zero status, i.e. Suspect, DeclaredBad, LVDSErrorLink, LVDSErrorOtherLink, LVDSErrorTopBottomEdge, DeadChip, NoHits, Masked, NoMetaData
   bool isLinkBad(unsigned int chipid, unsigned int ilink);
   // -- As per discussion with LV/NAC/MS on 2026/12/01 
   // -- Contains: Good (0)
@@ -69,6 +69,7 @@ public:
   // -- this can be queried per link
   double getLVDSErrorRate(unsigned int chipid, unsigned int ilink);
 
+  int getNLinks(unsigned int chipid) const;
   int getCkdivend(unsigned int chipid);
   int getCkdivend2(unsigned int chipid);
   std::string getLinkMask(unsigned int chipid) const;
@@ -93,7 +94,7 @@ public:
   const constants* getChipConstants(uint32_t chipid) const;
   
 
-  int         getNpixWithStatus(unsigned int chipid, Status status);
+  int         getNpixWithStatus(unsigned int chipid, Status status, bool isolatedOnly = false);
   int         getNcolWithStatus(unsigned int chipid, Status status);
 
   bool        getNextID(uint32_t &ID);

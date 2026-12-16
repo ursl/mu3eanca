@@ -41,6 +41,12 @@ string calPixelQualityLMV2::getLinkMask(unsigned int chipid) const {
 
 
 // ----------------------------------------------------------------------
+int calPixelQualityLMV2::getNLinks(unsigned int chipid) const {
+  return fMapConstants.at(chipid).linkQual.size();
+}
+
+
+// ----------------------------------------------------------------------
 string calPixelQualityLMV2::getLinkMatrix(unsigned int chipid) const {
   return fMapConstants.at(chipid).linkMatrix;
 }
@@ -304,7 +310,7 @@ calPixelQualityLMV2::Status calPixelQualityLMV2::getColStatus(unsigned int chipi
 
 
 // ----------------------------------------------------------------------
-int calPixelQualityLMV2::getNpixWithStatus(unsigned int chipid, Status status) {
+int calPixelQualityLMV2::getNpixWithStatus(unsigned int chipid, Status status, bool isolatedOnly) {
   if (fVerbose > 0) cout << "calPixelQualityLM::getNpixWithStatus> chipid = " << chipid << " status = " << status << endl;
   if (fMapConstants.find(chipid) == fMapConstants.end()) {
     return -1; // -- chip not found
@@ -321,32 +327,35 @@ int calPixelQualityLMV2::getNpixWithStatus(unsigned int chipid, Status status) {
       if (it.second == status) n++;
     }
   }
+
   // -- check column status
-  for (auto it: fMapConstants[chipid].mcol) {
-    if (fVerbose > 4) cout << "calPixelQualityLM::getNpixWithStatus> column = " << it.first << " status = " << static_cast<int>(it.second)  << endl;
-    if (Status::Good == status){
-      // -- count all columns with bad status
-      if (it.second != 0) n += 250;
-    } else {
-      if (it.second == status) n += 250; // -- all pixels in this column are defective
+  if (!isolatedOnly) {
+    for (auto it: fMapConstants[chipid].mcol) {
+      if (fVerbose > 4) cout << "calPixelQualityLM::getNpixWithStatus> column = " << it.first << " status = " << static_cast<int>(it.second)  << endl;
+      if (Status::Good == status){
+        // -- count all columns with bad status
+        if (it.second != 0) n += 250;
+      } else {
+        if (it.second == status) n += 250; // -- all pixels in this column are defective
+      }
+    }
+
+
+    // -- check link status. A size-1 vector is the M link and covers the chip.
+    const vector<int>& linkQual = fMapConstants[chipid].linkQual;
+    const int linkCols[] = {89, 84, 83};
+    if (linkQual.size() == 3) {
+      for (int i = 0; i < 3; ++i) {
+        bool hit = (Status::Good == status) ? linkQual[i] != 0
+                                            : linkQual[i] == static_cast<int>(status);
+        if (hit) n += 250 * linkCols[i];
+      }
+    } else if (linkQual.size() == 1) {
+      bool hit = (Status::Good == status) ? linkQual[0] != 0
+                                          : linkQual[0] == static_cast<int>(status);
+      if (hit) n += 250 * 256;
     }
   }
-
-  // -- check link status. A size-1 vector is the M link and covers the chip.
-  const vector<int>& linkQual = fMapConstants[chipid].linkQual;
-  const int linkCols[] = {89, 84, 83};
-  if (linkQual.size() == 3) {
-    for (int i = 0; i < 3; ++i) {
-      bool hit = (Status::Good == status) ? linkQual[i] != 0
-                                           : linkQual[i] == static_cast<int>(status);
-      if (hit) n += 250 * linkCols[i];
-    }
-  } else if (linkQual.size() == 1) {
-    bool hit = (Status::Good == status) ? linkQual[0] != 0
-                                         : linkQual[0] == static_cast<int>(status);
-    if (hit) n += 250 * 256;
-  }
-
 
   // -- check masked pixels
   if (fCalPixelMask) {
