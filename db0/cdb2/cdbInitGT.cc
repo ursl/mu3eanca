@@ -70,7 +70,7 @@ struct structGT {
   vector<string> tags;
   string comment;
   string rootfile;
-  map<string, string> inputFiles;
+  map<string, string> inputFiles{};
 };
 
 
@@ -131,7 +131,8 @@ int main(int argc, const char* argv[]) {
                "pixelalignment_", "pixelqualitylm_ideal", "pixelefficiency_ideal", "pixeltimecalibration_ideal", 
                "tilealignment_", "tilequality_ideal", "tiletimecalibration_ideal"},
       .comment = "Geometry (L3 rotations)/mppcID corrections for MC ideal (=complete) detector. No deficiencies, all 100% efficient",
-      .rootfile = string(LOCALDIR) + "/ascii/mcidealv8.0-sim-beam.root"
+      .rootfile = string(LOCALDIR) + "/ascii/mcidealv8.0-sim-beam.root",
+      .inputFiles = {}
     }},
     {"datav8.1=2026V0", {
       .gt = "datav8.1=2026V0",
@@ -141,7 +142,8 @@ int main(int argc, const char* argv[]) {
                "pixelalignment_", "pixelqualitylm_datav7.1=2026V1", "pixelefficiency_", "pixeltimecalibration_", 
                "tilealignment_", "tilequality_", "tiletimecalibration_"},
       .comment = "Sensor geometry + swaps + DF alignment + mppcID correction for 2026 detector",
-      .rootfile = string(LOCALDIR) + "/ascii/correctedAlignment2026Final.root"
+      .rootfile = string(LOCALDIR) + "/ascii/correctedAlignment2026Final.root",
+      .inputFiles = {}
     }}, 
     {"mcrealisticv8.1=2026V0", {
       .gt = "mcrealisticv8.1=2026V0",
@@ -152,7 +154,8 @@ int main(int argc, const char* argv[]) {
                "tilealignment_", "tilequality_datav8.0=2026V0",  "tiletimecalibration_", 
                },
       .comment = "Geometry (L3 rotation)/mppcID corrections for MC realistic 2026 detector. Should describe 2026 data",
-      .rootfile = string(LOCALDIR) + "/ascii/mcrealisticv8.0-sim-conf17.root"
+      .rootfile = string(LOCALDIR) + "/ascii/mcrealisticv8.0-sim-conf17.root",
+      .inputFiles = {}
     }},
     // -- v8.0 
     {"mcidealv8.0V0", {
@@ -163,7 +166,8 @@ int main(int argc, const char* argv[]) {
                "pixelalignment_", "pixelqualitylm_ideal", "pixelefficiency_ideal", "pixeltimecalibration_ideal", 
                "tilealignment_", "tilequality_ideal", "tiletimecalibration_ideal"},
       .comment = "Geometry (L3 rotations)/mppcID corrections for MC ideal (=complete) detector. No deficiencies, all 100% efficient",
-      .rootfile = string(LOCALDIR) + "/ascii/mcidealv8.0-sim-beam.root"
+      .rootfile = string(LOCALDIR) + "/ascii/mcidealv8.0-sim-beam.root",
+      .inputFiles = {}
     }},
     {"datav8.0=2026V0", {
       .gt = "datav8.0=2026V0",
@@ -173,7 +177,8 @@ int main(int argc, const char* argv[]) {
                "pixelalignment_", "pixelqualitylm_datav7.1=2026V1", "pixelefficiency_", "pixeltimecalibration_", 
                "tilealignment_", "tilequality_", "tiletimecalibration_"},
       .comment = "Sensor geometry + swaps + DF alignment + mppcID correction for 2026 detector",
-      .rootfile = string(LOCALDIR) + "/ascii/correctedAlignment2026Final.root"
+      .rootfile = string(LOCALDIR) + "/ascii/correctedAlignment2026Final.root",
+      .inputFiles = {}
     }}, 
     {"mcrealisticv8.0=2026V0", {
       .gt = "mcrealisticv8.0=2026V0",
@@ -184,7 +189,8 @@ int main(int argc, const char* argv[]) {
                "tilealignment_", "tilequality_datav8.0=2026V0",  "tiletimecalibration_", 
                },
       .comment = "Geometry (L3 rotation)/mppcID corrections for MC realistic 2026 detector. Should describe 2026 data",
-      .rootfile = string(LOCALDIR) + "/ascii/mcrealisticv8.0-sim-conf17.root"
+      .rootfile = string(LOCALDIR) + "/ascii/mcrealisticv8.0-sim-conf17.root",
+      .inputFiles = {}
     }},
     // -- v6.5
     {"mcidealv6.5", {
@@ -194,7 +200,8 @@ int main(int argc, const char* argv[]) {
                "pixelefficiency_ideal", "pixeltimecalibration_", 
                "eventstuffv1_ideal", "detsetupv1_"},
       .comment = "MC ideal (=complete) detector geometry v6.5. No deficiencies, all 100% efficient. No time-walk corrections (zero shift and uncertainty).",
-      .rootfile = string(LOCALDIR) + "/ascii/mu3e_alignment_mcidealv6.5.root"
+      .rootfile = string(LOCALDIR) + "/ascii/mu3e_alignment_mcidealv6.5.root",
+      .inputFiles = {}
     }},
     {"mcidealv6.5=2025", {
       .gt = "mcidealv6.5=2025",
@@ -203,7 +210,8 @@ int main(int argc, const char* argv[]) {
                "pixelefficiency_", "pixeltimecalibration_", 
                "eventstuffv1_ideal", "detsetupv1_"},
       .comment = "MC ideal 2025 detector geometry v6.5 (VTX + DS tiles + all fibres). No deficiencies, all 100% efficient. No time-walk corrections (zero shift and uncertainty).",
-      .rootfile = string(LOCALDIR) + "/ascii/mu3e_alignment_mcidealv6.5.root"
+      .rootfile = string(LOCALDIR) + "/ascii/mu3e_alignment_mcidealv6.5.root",
+      .inputFiles = {}
     }},
     {"mcidealv6.5=2026", {
       .gt = "mcidealv6.5=2026",
@@ -212,7 +220,8 @@ int main(int argc, const char* argv[]) {
                "pixelefficiency_", "pixeltimecalibration_", 
                "eventstuffv1_ideal", "detsetupv1_"},
       .comment = "MC ideal 2026 detector geometry v6.5 (VTX + central L3 + DS tiles + all fibres). No deficiencies, all 100% efficient. No time-walk corrections (zero shift and uncertainty).",
-      .rootfile = string(LOCALDIR) + "/ascii/mu3e_alignment_mcidealv6.5.root"
+      .rootfile = string(LOCALDIR) + "/ascii/mu3e_alignment_mcidealv6.5.root",
+      .inputFiles = {}
     }},
     {"mcrealisticv6.5=2025V0", {
       .gt = "mcrealisticv6.5=2025V0",
@@ -221,7 +230,8 @@ int main(int argc, const char* argv[]) {
                "pixelefficiency_datav6.5=2025V0", "pixeltimecalibration_", 
                "eventstuffv1_ideal", "detsetupv1_"},
       .comment = "MC realistic 2025 detector conditions with *placeholder* MC (no) smearing. Ideal 2025 geometries using MC truth from v6.5 (VTX + DS tiles + all fibres). Starting point for analysis of MC simulation data.",
-      .rootfile = string(LOCALDIR) + "/ascii/mu3e_alignment_mcidealv6.5.root"
+      .rootfile = string(LOCALDIR) + "/ascii/mu3e_alignment_mcidealv6.5.root",
+      .inputFiles = {}
     }}
   };
   
