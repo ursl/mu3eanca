@@ -62,13 +62,16 @@ const map<string, ExeWorkflow> exeWorkflow = {
 // merlin> ./bin/cdbInitGT -g mcidealv6.5 -j ~/data/mu3e/cdb 
 //
 // -- -x allows definition of complete workflows, adding e.g. a second iov
-//    ./bin/cdbInitGT -x v8.a -j ~/data/mu3e/test-cdb
+//    ./bin/cdbInitGT -x v9.0 -j ~/data/mu3e/test-cdb
 // ----------------------------------------------------------------------
 
 struct structGT {
   string gt;
   vector<string> tags;
   string comment;
+  // Keyed by the tag string in .tags. A trailing '_' is rewritten to the
+  // expanded tag name together with the tag itself.
+  map<string, string> tagComments{};
   string rootfile;
   map<string, string> inputFiles{};
 };
@@ -93,6 +96,15 @@ int main(int argc, const char* argv[]) {
                "pixelalignment_", "pixelqualitylmv2_ideal", "pixelefficiency_ideal", "pixeltimecalibration_ideal", 
                "tilealignment_", "tilequality_ideal", "tiletimecalibration_ideal"},
       .comment = "Baseline for BVR 2027. No deficiencies, all 100% efficient",
+      .tagComments = {
+        {"cablingmap_ideal", "Ideal cabling map"},
+        {"detsetupv1_ideal", "Ideal with magnet turned on."},
+        {"fibrequality_ideal", "Perfect fibre detector with no deficiencies."},
+        {"pixelqualitylmv2_ideal", "Perfect pixel detector with no deficiencies."},
+        {"pixelefficiency_ideal", "Fully efficient for complete pixel detector."},
+        {"pixeltimecalibration_ideal", "Pixel time calibration for the entire detector with zero shifts and uncertainties, i.e. no time walk corrections for ideal MC."},
+        {"tilequality_ideal", "Perfect tile detector with no deficiencies."}
+      },
       .rootfile = string(LOCALDIR) + "/ascii/mcidealv8.0-sim-beam.root",
       .inputFiles = {{"detsetupv1", string(LOCALDIR) + "/ascii/detector-detsetupv1-v9.0-MagnetOn.json"}}
     }},
@@ -104,6 +116,11 @@ int main(int argc, const char* argv[]) {
                "pixelalignment_", "pixelqualitylmv2_", "pixelefficiency_", "pixeltimecalibration_", 
                "tilealignment_", "tilequality_", "tiletimecalibration_"},
       .comment = "Baseline for BVR 2027, with swapped sensor IDs. DF alignment retro-swapped. Back to MC ideal geometry for start. pixelQualityLMV2, cablingMap, and eventstuffv3",
+      .tagComments = {
+        {"cablingmap_", "Sensor cabling map for 2026 detector with swapped sensor IDs"},
+        {"detsetupv1_", "Ideal with magnet turned on."},
+        {"pixelalignment_", "Sensor geometries swapped back to original position (global chipIDs swapped instead) with alignment_test2026_v8_swapped_back.root"}
+      },
       .rootfile = string(LOCALDIR) + "/ascii/mcidealv8.0-sim-beam.root",
       .inputFiles = {{"detsetupv1", string(LOCALDIR) + "/ascii/detector-detsetupv1-v9.0-MagnetOn.json"}}
     }}, 
@@ -116,6 +133,9 @@ int main(int argc, const char* argv[]) {
                "tilealignment_", "tilequality_datav9.0=2026V0",  "tiletimecalibration_", 
                },
       .comment = "Baseline for BVR 2027. pixelQualityLMV2 and eventstuffv3 (cablingMap not applied to MC)",
+      .tagComments = {
+        {"cablingmap_ideal", "Sensor cabling map for MC (no cable swaps)"}
+      },
       .rootfile = string(LOCALDIR) + "/ascii/mcrealisticv8.0-sim-conf17.root",
       .inputFiles = {{"detsetupv1", string(LOCALDIR) + "/ascii/detector-detsetupv1-v9.0-MagnetOn.json"}}
     }},
@@ -131,6 +151,15 @@ int main(int argc, const char* argv[]) {
                "pixelalignment_", "pixelqualitylm_ideal", "pixelefficiency_ideal", "pixeltimecalibration_ideal", 
                "tilealignment_", "tilequality_ideal", "tiletimecalibration_ideal"},
       .comment = "Geometry (L3 rotations)/mppcID corrections for MC ideal (=complete) detector. No deficiencies, all 100% efficient",
+      .tagComments = {
+        {"cablingmap_ideal", "Ideal cabling map"},
+        {"detsetupv1_ideal", "Ideal with magnet turned on."},
+        {"fibrequality_ideal", "Perfect fibre detector with no deficiencies."},
+        {"pixelqualitylm_ideal", "Perfect pixel detector with no deficiencies."},
+        {"pixelefficiency_ideal", "Fully efficient for complete pixel detector."},
+        {"pixeltimecalibration_ideal", "Pixel time calibration for the entire detector with zero shifts and uncertainties, i.e. no time walk corrections for ideal MC."},
+        {"tilequality_ideal", "Perfect tile detector with no deficiencies."}
+      },
       .rootfile = string(LOCALDIR) + "/ascii/mcidealv8.0-sim-beam.root",
       .inputFiles = {}
     }},
@@ -142,6 +171,9 @@ int main(int argc, const char* argv[]) {
                "pixelalignment_", "pixelqualitylm_datav7.1=2026V1", "pixelefficiency_", "pixeltimecalibration_", 
                "tilealignment_", "tilequality_", "tiletimecalibration_"},
       .comment = "Sensor geometry + swaps + DF alignment + mppcID correction for 2026 detector",
+      .tagComments = {
+        {"eventstuffv2_datav7.1=2026V0", "IOV 1 is the ideal eventstuffv2 input."}
+      },
       .rootfile = string(LOCALDIR) + "/ascii/correctedAlignment2026Final.root",
       .inputFiles = {}
     }}, 
@@ -154,6 +186,9 @@ int main(int argc, const char* argv[]) {
                "tilealignment_", "tilequality_datav8.0=2026V0",  "tiletimecalibration_", 
                },
       .comment = "Geometry (L3 rotation)/mppcID corrections for MC realistic 2026 detector. Should describe 2026 data",
+      .tagComments = {
+        {"eventstuffv2_datav7.1=2026V0", "IOV 1 is the ideal eventstuffv2 input."}
+      },
       .rootfile = string(LOCALDIR) + "/ascii/mcrealisticv8.0-sim-conf17.root",
       .inputFiles = {}
     }},
@@ -166,6 +201,17 @@ int main(int argc, const char* argv[]) {
                "pixelalignment_", "pixelqualitylm_ideal", "pixelefficiency_ideal", "pixeltimecalibration_ideal", 
                "tilealignment_", "tilequality_ideal", "tiletimecalibration_ideal"},
       .comment = "Geometry (L3 rotations)/mppcID corrections for MC ideal (=complete) detector. No deficiencies, all 100% efficient",
+      .tagComments = {
+        {"detsetupv1_ideal", "Ideal with magnet turned on."},
+        {"eventstuffv2_ideal", "Ideal eventstuffv2: no frame limits."},
+        {"fibrequality_ideal", "Perfect fibre detector with no deficiencies."},
+        {"pixelalignment_", "Geometry (L3 rotations) corrections for MC ideal detector "},
+        {"pixelqualitylm_ideal", "Perfect pixel detector with no deficiencies."},
+        {"pixelefficiency_ideal", "Fully efficient for complete pixel detector."},
+        {"pixeltimecalibration_ideal", "Pixel time calibration for the entire detector with zero shifts and uncertainties, i.e. no time walk corrections for ideal MC."},
+        {"mppcalignment_", "Correct MPPC IDs as in det r/o (TK correctedAlignment2026Final.root)"},
+        {"tilequality_ideal", "Perfect tile detector with no deficiencies."}
+      },
       .rootfile = string(LOCALDIR) + "/ascii/mcidealv8.0-sim-beam.root",
       .inputFiles = {}
     }},
@@ -177,6 +223,10 @@ int main(int argc, const char* argv[]) {
                "pixelalignment_", "pixelqualitylm_datav7.1=2026V1", "pixelefficiency_", "pixeltimecalibration_", 
                "tilealignment_", "tilequality_", "tiletimecalibration_"},
       .comment = "Sensor geometry + swaps + DF alignment + mppcID correction for 2026 detector",
+      .tagComments = {
+        {"eventstuffv2_datav7.1=2026V0", "IOV 1 is the ideal eventstuffv2 input."},
+        {"pixelalignment_", "Swapped sensor geometry correction with correctedAlignment2026Final.root (TK) and alignment_test2026_v8.root by DF"}
+      },
       .rootfile = string(LOCALDIR) + "/ascii/correctedAlignment2026Final.root",
       .inputFiles = {}
     }}, 
@@ -189,6 +239,11 @@ int main(int argc, const char* argv[]) {
                "tilealignment_", "tilequality_datav8.0=2026V0",  "tiletimecalibration_", 
                },
       .comment = "Geometry (L3 rotation)/mppcID corrections for MC realistic 2026 detector. Should describe 2026 data",
+      .tagComments = {
+        {"eventstuffv2_datav7.1=2026V0", "IOV 1 is the ideal eventstuffv2 input."},
+        {"pixelalignment_", "Geometry (L3 rotations) corrections for MC realistic 2026 detector "},
+        {"mppcalignment_", "Correct MPPC IDs as in det r/o (TK correctedAlignment2026Final.root)"}
+      },
       .rootfile = string(LOCALDIR) + "/ascii/mcrealisticv8.0-sim-conf17.root",
       .inputFiles = {}
     }},
@@ -200,6 +255,17 @@ int main(int argc, const char* argv[]) {
                "pixelefficiency_ideal", "pixeltimecalibration_", 
                "eventstuffv1_ideal", "detsetupv1_"},
       .comment = "MC ideal (=complete) detector geometry v6.5. No deficiencies, all 100% efficient. No time-walk corrections (zero shift and uncertainty).",
+      .tagComments = {
+        {"pixelalignment_", "Ideal detector geometry with pixel alignment using MC truth from v6.5."},
+        {"fibrealignment_", "Ideal detector geometry with fibre alignment using MC truth from v6.5."},
+        {"tilealignment_", "Ideal detector geometry with tile alignment using MC truth from v6.5."},
+        {"mppcalignment_", "Ideal detector geometry with mppc alignment using MC truth from v6.5."},
+        {"fibrequality_ideal", "Perfect fibre detector with no deficiencies."},
+        {"tilequality_ideal", "Perfect tile detector with no deficiencies."},
+        {"pixelefficiency_ideal", "Fully efficient for complete pixel detector."},
+        {"pixeltimecalibration_ideal", "Pixel time calibration for the entire detector with zero shifts and uncertainties, i.e. no time walk corrections for ideal MC."},
+        {"eventstuffv1_ideal", "No limitations to time stamps."}
+      },
       .rootfile = string(LOCALDIR) + "/ascii/mu3e_alignment_mcidealv6.5.root",
       .inputFiles = {}
     }},
@@ -210,6 +276,10 @@ int main(int argc, const char* argv[]) {
                "pixelefficiency_", "pixeltimecalibration_", 
                "eventstuffv1_ideal", "detsetupv1_"},
       .comment = "MC ideal 2025 detector geometry v6.5 (VTX + DS tiles + all fibres). No deficiencies, all 100% efficient. No time-walk corrections (zero shift and uncertainty).",
+      .tagComments = {
+        {"pixelalignment_", "Ideal detector geometry (VTX and complete fibres and tiles) with pixel alignment using MC truth from v6.5."},
+        {"eventstuffv1_ideal", "No limitations to time stamps."}
+      },
       .rootfile = string(LOCALDIR) + "/ascii/mu3e_alignment_mcidealv6.5.root",
       .inputFiles = {}
     }},
@@ -220,6 +290,9 @@ int main(int argc, const char* argv[]) {
                "pixelefficiency_", "pixeltimecalibration_", 
                "eventstuffv1_ideal", "detsetupv1_"},
       .comment = "MC ideal 2026 detector geometry v6.5 (VTX + central L3 + DS tiles + all fibres). No deficiencies, all 100% efficient. No time-walk corrections (zero shift and uncertainty).",
+      .tagComments = {
+        {"eventstuffv1_ideal", "No limitations to time stamps."}
+      },
       .rootfile = string(LOCALDIR) + "/ascii/mu3e_alignment_mcidealv6.5.root",
       .inputFiles = {}
     }},
@@ -230,58 +303,29 @@ int main(int argc, const char* argv[]) {
                "pixelefficiency_datav6.5=2025V0", "pixeltimecalibration_", 
                "eventstuffv1_ideal", "detsetupv1_"},
       .comment = "MC realistic 2025 detector conditions with *placeholder* MC (no) smearing. Ideal 2025 geometries using MC truth from v6.5 (VTX + DS tiles + all fibres). Starting point for analysis of MC simulation data.",
+      .tagComments = {
+        {"pixelalignment_mcidealv6.5=2025", "Ideal detector geometry (VTX and complete fibres and tiles) with pixel alignment using MC truth from v6.5."},
+        {"eventstuffv1_ideal", "No limitations to time stamps."}
+      },
       .rootfile = string(LOCALDIR) + "/ascii/mu3e_alignment_mcidealv6.5.root",
       .inputFiles = {}
     }}
   };
   
-  // -- comments for tags. Since tags can be part of multiple GT, do not insert this into iniStructGT
-  map<string, string> tagComments = {
-    {"cablingmap_ideal", "Ideal cabling map"},
-    {"cablingmap_datav9.0.1=2026V0", "Sensor cabling map for 2026 detector with swapped sensor IDs"},
-    {"cablingmap_mcrealisticv8.1=2026V0", "Sensor cabling map for MC (no cable swaps)"},
-
-    {"detsetupv1_ideal", "Ideal with magnet turned on."},
-    {"detsetupv1_datav9.0=2026V0", "Ideal with magnet turned on."},
-    {"eventstuffv2_ideal", "Ideal eventstuffv2: no frame limits."},
-
-    {"fibrequality_ideal", "Perfect fibre detector with no deficiencies."},
-
-    {"pixelefficiency_ideal", "Fully efficient for complete pixel detector."},
-    {"pixelqualitylm_ideal", "Perfect pixel detector with no deficiencies."},
-    {"pixelqualitylmv2_ideal", "Perfect pixel detector with no deficiencies."},
-    {"pixeltimecalibration_ideal", "Pixel time calibration for the entire detector with zero shifts and uncertainties, i.e. no time walk corrections for ideal MC."},
-
-    {"pixelalignment_mcidealv8.0V0", "Geometry (L3 rotations) corrections for MC ideal detector "},
-    {"pixelalignment_mcrealisticv8.0=2026V0", "Geometry (L3 rotations) corrections for MC realistic 2026 detector "},
-    {"pixelalignment_datav8.0=2026V0", "Swapped sensor geometry correction with correctedAlignment2026Final.root (TK) and alignment_test2026_v8.root by DF"},
-    {"pixelalignment_datav9.0=2026V0", "Sensor geometries swapped back to original position (global chipIDs swapped instead) with alignment_test2026_v8_swapped_back.root"},
-
-    {"mppcalignment_mcidealv8.0V0", "Correct MPPC IDs as in det r/o (TK correctedAlignment2026Final.root)"},
-    {"mppcalignment_mcidealv8.0V0", "Correct MPPC IDs as in det r/o (TK correctedAlignment2026Final.root)"},
-    {"mppcalignment_mcrealisticv8.0=2026V0", "Correct MPPC IDs as in det r/o (TK correctedAlignment2026Final.root)"},
-
-    {"tilequality_ideal", "Perfect tile detector with no deficiencies."},
-
-    // -- old stuff
-    {"pixelalignment_mcidealv6.5", "Ideal detector geometry with pixel alignment using MC truth from v6.5."},
-    {"pixelalignment_mcidealv6.5=2025", "Ideal detector geometry (VTX and complete fibres and tiles) with pixel alignment using MC truth from v6.5."},
-    {"tilealignment_mcidealv6.5", "Ideal detector geometry with tile alignment using MC truth from v6.5."},
-    {"fibrealignment_mcidealv6.5", "Ideal detector geometry with fibre alignment using MC truth from v6.5."},
-    {"mppcalignment_mcidealv6.5", "Ideal detector geometry with mppc alignment using MC truth from v6.5."},
-    {"eventstuffv1_ideal", "No limitations to time stamps."},
-    {"eventstuffv2_datav8.0=2026V0", "IOV 1 is the ideal eventstuffv2 input."}
-  };
-  
-  // -- complete the tags by replacing trailing _ with the _GT
+  // -- complete the tags by replacing trailing _ with the _GT.
+  // A comment keyed by that stub moves to the expanded name.
   for (auto &its: iniStructGT) {
     auto &it = its.second.tags;
-    for (unsigned int i = 0; i < it.size(); i++) { 
-      if (it[i].back() == '_') {
-        it[i] = it[i] + its.first;
-        //cout << "tag " << it[i] << " from " << it[i] << " + " << its.first << endl;
-      } else {
-        //cout << "tag " << it[i] << " left alone" << endl;
+    auto &comments = its.second.tagComments;
+    for (unsigned int i = 0; i < it.size(); i++) {
+      if (!it[i].empty() && it[i].back() == '_') {
+        string expanded = it[i] + its.first;
+        auto ic = comments.find(it[i]);
+        if (ic != comments.end()) {
+          comments[expanded] = ic->second;
+          comments.erase(ic);
+        }
+        it[i] = expanded;
       }
     }
   } 
@@ -428,8 +472,8 @@ int main(int argc, const char* argv[]) {
           asciiFilename = string(LOCALDIR) + "/ascii/sensors-" + tagLabel + ".csv";
         }
         cout << "cdbInitGT: " << it2 << " from " << asciiFilename << endl;
-        writer.writeAlignmentPayloads(payloaddir, tagLabel, it2, asciiFilename, tagComments[it2], 1, payloadMode);
-        writeInitialTag(jsondir, gt, it2, tagComments[it2]);
+        writer.writeAlignmentPayloads(payloaddir, tagLabel, it2, asciiFilename, its.second.tagComments[it2], 1, payloadMode);
+        writeInitialTag(jsondir, gt, it2, its.second.tagComments[it2]);
       }
       
       if (string::npos != it2.find("tilealignment_")) {
@@ -439,8 +483,8 @@ int main(int argc, const char* argv[]) {
           asciiFilename = string(LOCALDIR) + "/ascii/tiles-" + tagLabel + ".csv";
         }
         cout << "cdbInitGT: " << it2 << " from " << asciiFilename << endl;
-        writer.writeAlignmentPayloads(payloaddir, tagLabel, it2, asciiFilename, tagComments[it2], 1, payloadMode);
-        writeInitialTag(jsondir, gt, it2, tagComments[it2]);
+        writer.writeAlignmentPayloads(payloaddir, tagLabel, it2, asciiFilename, its.second.tagComments[it2], 1, payloadMode);
+        writeInitialTag(jsondir, gt, it2, its.second.tagComments[it2]);
       }
       
       if (string::npos != it2.find("fibrealignment_")) {
@@ -450,8 +494,8 @@ int main(int argc, const char* argv[]) {
           asciiFilename = string(LOCALDIR) + "/ascii/fibres-" + tagLabel + ".csv";
         }
         cout << "cdbInitGT: " << it2 << " from " << asciiFilename << endl;
-        writer.writeAlignmentPayloads(payloaddir, tagLabel, it2, asciiFilename, tagComments[it2], 1, payloadMode);
-        writeInitialTag(jsondir, gt, it2, tagComments[it2]);
+        writer.writeAlignmentPayloads(payloaddir, tagLabel, it2, asciiFilename, its.second.tagComments[it2], 1, payloadMode);
+        writeInitialTag(jsondir, gt, it2, its.second.tagComments[it2]);
       }
       
       if (string::npos != it2.find("mppcalignment_")) {
@@ -461,15 +505,15 @@ int main(int argc, const char* argv[]) {
           asciiFilename = string(LOCALDIR) + "/ascii/mppcs-" + tagLabel + ".csv";
         }
         cout << "cdbInitGT: " << it2 << " from " << asciiFilename << endl;
-        writer.writeAlignmentPayloads(payloaddir, tagLabel, it2, asciiFilename, tagComments[it2], 1, payloadMode);
-        writeInitialTag(jsondir, gt, it2, tagComments[it2]);
+        writer.writeAlignmentPayloads(payloaddir, tagLabel, it2, asciiFilename, its.second.tagComments[it2], 1, payloadMode);
+        writeInitialTag(jsondir, gt, it2, its.second.tagComments[it2]);
       }
             
       if (string::npos != it2.find("pixelqualitylmv2_")) {
         asciiFilename = string(LOCALDIR) + "/tmp-pixelqualitylmv2-" + tagLabel + ".csv";
         writer.writePixelQualityLMV2IdealInput(asciiFilename, payloadMode);
-        writer.writePixelQualityLMV2Payloads(payloaddir, tagLabel, asciiFilename, tagComments[it2], 1);
-        writeInitialTag(jsondir, gt, it2, tagComments[it2]);
+        writer.writePixelQualityLMV2Payloads(payloaddir, tagLabel, asciiFilename, its.second.tagComments[it2], 1);
+        writeInitialTag(jsondir, gt, it2, its.second.tagComments[it2]);
         //remove(asciiFilename.c_str());
       }
 
@@ -477,55 +521,55 @@ int main(int argc, const char* argv[]) {
       if (string::npos != it2.find("fibrequality_")) {  
         asciiFilename = string(LOCALDIR) + "/tmp-fibrequality-" + tagLabel + ".csv";
         writer.writeFibreQualityIdealInput(asciiFilename, payloadMode);
-        writer.writeFibreQualityPayloads(payloaddir, tagLabel, asciiFilename, tagComments[it2], 1);
-        writeInitialTag(jsondir, gt, it2, tagComments[it2]);
+        writer.writeFibreQualityPayloads(payloaddir, tagLabel, asciiFilename, its.second.tagComments[it2], 1);
+        writeInitialTag(jsondir, gt, it2, its.second.tagComments[it2]);
         //remove(asciiFilename.c_str());
       }
       
       if (string::npos != it2.find("tilequality_")) {
         asciiFilename = string(LOCALDIR) + "/tmp-tilequality-" + tagLabel + ".json";
         writer.writeTileQualityIdealInput(asciiFilename, payloadMode);
-        writer.writeTileQualityPayloads(payloaddir, tagLabel, asciiFilename, tagComments[it2], 1);
-        writeInitialTag(jsondir, gt, it2, tagComments[it2]);
+        writer.writeTileQualityPayloads(payloaddir, tagLabel, asciiFilename, its.second.tagComments[it2], 1);
+        writeInitialTag(jsondir, gt, it2, its.second.tagComments[it2]);
         //remove(asciiFilename.c_str());
       }
       
       if (string::npos != it2.find("detsetupv1_")) {
         string inputFile = its.second.inputFiles["detsetupv1"];
-        writer.writeDetSetupV1Payloads(payloaddir, tagLabel, inputFile, tagComments[it2], 1);
-        writeInitialTag(jsondir, gt, it2, tagComments[it2]);
+        writer.writeDetSetupV1Payloads(payloaddir, tagLabel, inputFile, its.second.tagComments[it2], 1);
+        writeInitialTag(jsondir, gt, it2, its.second.tagComments[it2]);
       }
       
       if (string::npos != it2.find("eventstuffv1_")) {
-        writer.writeEventStuffV1Payloads(payloaddir, tagLabel, string(LOCALDIR) + "/ascii/eventstuff-ideal.json", tagComments[it2], 1);
-        writeInitialTag(jsondir, gt, it2, tagComments[it2]);
+        writer.writeEventStuffV1Payloads(payloaddir, tagLabel, string(LOCALDIR) + "/ascii/eventstuff-ideal.json", its.second.tagComments[it2], 1);
+        writeInitialTag(jsondir, gt, it2, its.second.tagComments[it2]);
       }
 
       // IOV 1 of a data tag is the ideal input; later runs are added separately.
       if (string::npos != it2.find("eventstuffv2_")) {
-        writer.writeEventStuffV2Payloads(payloaddir, tagLabel, string(LOCALDIR) + "/ascii/eventstuffv2-ideal.json", tagComments[it2], 1);
-        writeInitialTag(jsondir, gt, it2, tagComments[it2]);
+        writer.writeEventStuffV2Payloads(payloaddir, tagLabel, string(LOCALDIR) + "/ascii/eventstuffv2-ideal.json", its.second.tagComments[it2], 1);
+        writeInitialTag(jsondir, gt, it2, its.second.tagComments[it2]);
       }
 
       if (string::npos != it2.find("eventstuffv3_")) {
-        writer.writeEventStuffV3Payloads(payloaddir, tagLabel, string(LOCALDIR) + "/ascii/eventstuffv3-ideal.json", tagComments[it2], 1);
-        writeInitialTag(jsondir, gt, it2, tagComments[it2]);
+        writer.writeEventStuffV3Payloads(payloaddir, tagLabel, string(LOCALDIR) + "/ascii/eventstuffv3-ideal.json", its.second.tagComments[it2], 1);
+        writeInitialTag(jsondir, gt, it2, its.second.tagComments[it2]);
       }
 
 
       if (string::npos != it2.find("pixelefficiency_")) {
         asciiFilename = string(LOCALDIR) + "/tmp-pixelefficiency-" + tagLabel + ".csv";
         writer.writePixelEfficiencyIdealInput(asciiFilename, payloadMode);
-        writer.writePixelEfficiencyPayloads(payloaddir, tagLabel, asciiFilename, tagComments[it2], 1);
-        writeInitialTag(jsondir, gt, it2, tagComments[it2]);
+        writer.writePixelEfficiencyPayloads(payloaddir, tagLabel, asciiFilename, its.second.tagComments[it2], 1);
+        writeInitialTag(jsondir, gt, it2, its.second.tagComments[it2]);
         //remove(asciiFilename.c_str());
       }
       
       if (string::npos != it2.find("pixeltimecalibration_")) {
         asciiFilename = string(LOCALDIR) + "/tmp-pixeltimecalibration-" + tagLabel + ".calib";
         writer.writePixelTimeCalibrationIdealInput(asciiFilename, payloadMode);      
-        writer.writePixelTimeCalibrationPayloads(payloaddir, tagLabel, asciiFilename, tagComments[it2], 1);
-        writeInitialTag(jsondir, gt, it2, tagComments[it2]);
+        writer.writePixelTimeCalibrationPayloads(payloaddir, tagLabel, asciiFilename, its.second.tagComments[it2], 1);
+        writeInitialTag(jsondir, gt, it2, its.second.tagComments[it2]);
         //remove(asciiFilename.c_str());
       }
 
@@ -533,17 +577,20 @@ int main(int argc, const char* argv[]) {
       if (string::npos != it2.find("tiletimecalibration_")) {
         asciiFilename = string(LOCALDIR) + "/tmp-tiletimecalibration-" + tagLabel + ".json";
         writer.writeTileTimeCalibrationIdealInput(asciiFilename, payloadMode);
-        writer.writeTileTimeCalibrationPayloads(payloaddir, tagLabel, asciiFilename, tagComments[it2], 1);
-        writeInitialTag(jsondir, gt, it2, tagComments[it2]);
+        writer.writeTileTimeCalibrationPayloads(payloaddir, tagLabel, asciiFilename, its.second.tagComments[it2], 1);
+        writeInitialTag(jsondir, gt, it2, its.second.tagComments[it2]);
         //remove(asciiFilename.c_str());
       }
 
       // IOV 1 is the ideal map reduced to this GT. The 2026 sensor swap is a later IOV.
+      // Only the ideal tag rewrites the shared ideal file; a data tag keeps its own comment on the payload.
       if (string::npos != it2.find("cablingmap_")) {
         asciiFilename = string(LOCALDIR) + "/ascii/cablingMap-ideal.json";
-        writer.writeCablingMapIdealInput(asciiFilename, tagComments[it2]);
-        writer.writeCablingMapPayloads(payloaddir, tagLabel, asciiFilename, tagComments[it2], 1, payloadMode);
-        writeInitialTag(jsondir, gt, it2, tagComments[it2]);
+        if (it2.find("cablingmap_ideal") == 0) {
+          writer.writeCablingMapIdealInput(asciiFilename, its.second.tagComments[it2]);
+        }
+        writer.writeCablingMapPayloads(payloaddir, tagLabel, asciiFilename, its.second.tagComments[it2], 1, payloadMode);
+        writeInitialTag(jsondir, gt, it2, its.second.tagComments[it2]);
       }
       
     }
