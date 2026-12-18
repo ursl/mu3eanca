@@ -264,6 +264,7 @@ sub _ctx_kv {
         run              => $run,
         srun             => $srun,
         year             => $year,
+        platform         => $cfg->{_host} // "",
         dry_run          => $pctx->{dry_run} ? 1 : 0,
         no_upload        => $pctx->{no_upload} ? 1 : 0,
         force            => $pctx->{force} ? 1 : 0,

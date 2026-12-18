@@ -31,7 +31,7 @@ use File::Path qw(make_path);
 
 use TaskLib qw(task_log);
 
-our @EXPORT_OK = qw(run njobs prepare_dirs encode_replace);
+our @EXPORT_OK = qw(run njobs prepare_dirs encode_replace hadd hadd_batch);
 
 # ----------------------------------------------------------------------
 sub njobs {
@@ -372,6 +372,114 @@ sub hadd {
     }
     task_log($ctx, $name, "merged root file: $out");
     return 1;
+}
+
+# ----------------------------------------------------------------------
+# Same merge as hadd, submitted with sbatch and waited on. The login
+# shell's environment (PATH to hadd) is exported by sbatch.
+sub hadd_batch {
+    my ($ctx, $name, $out, $rundir, @in) = @_;
+    die "SlurmBatch: hadd output empty\n" if !defined $out || $out eq "";
+    die "SlurmBatch: hadd has no inputs\n" unless @in;
+    die "SlurmBatch: hadd rundir empty\n" if !defined $rundir || $rundir eq "";
+
+    my $run = $ctx->{run} // "hadd";
+    my $script = "$rundir/hadd.csh";
+    my $log = "$rundir/hadd.slurm.log";
+    my $err = "$rundir/hadd.slurm.err";
+    my @q = _sbatch_queue($ctx);
+    my @cmd = (
+        "/usr/bin/sbatch", "-J", "m$run-hadd", @q, "--mem=8G",
+        "-o", $log, "-e", $err, $script,
+    );
+    task_log($ctx, $name, "batch hadd: @cmd");
+    if ($ctx->{dry_run}) {
+        task_log($ctx, $name, "DBX: hadd $out @in");
+        return 1;
+    }
+
+    make_path(dirname($out));
+    make_path($rundir);
+    unlink($out) if -e $out;
+    _write_hadd_csh($script, $out, @in);
+
+    my $pid = open(my $rh, "-|", @cmd);
+    die "SlurmBatch: cannot run @cmd: $!\n" if !defined $pid;
+    my $sout = "";
+    while (my $line = <$rh>) {
+        $sout .= $line;
+        print $line;
+    }
+    close $rh;
+    if ($? != 0) {
+        task_log($ctx, $name, "sbatch hadd exited " . ($? >> 8));
+        return 0;
+    }
+    my ($sid) = ($sout =~ /Submitted batch job\s+([0-9]+)/);
+    if (!defined $sid || $sid <= 0) {
+        task_log($ctx, $name, "sbatch hadd returned no job id");
+        return 0;
+    }
+    task_log($ctx, $name, "SLURM hadd job $sid");
+    wait_jobs($ctx, $name, $rundir, { $sid => "hadd.slurm.log" });
+
+    # The log and the merged file can show up a moment after squeue drops the job.
+    my $rc = _hadd_rc($log);
+    if ($rc != 0 || !-s $out) {
+        sleep 10;
+        $rc = _hadd_rc($log);
+    }
+    if ($rc != 0 || !-s $out) {
+        task_log($ctx, $name, "batch hadd failed (hadd_rc=$rc): $out");
+        return 0;
+    }
+    task_log($ctx, $name, "merged root file: $out");
+    return 1;
+}
+
+# Partition mu3e also needs the mu3e account (same as slurm/run).
+sub _sbatch_queue {
+    my ($ctx) = @_;
+    my @q = _queue_args($ctx->{slurm_queue} // "-p hourly");
+    my $part = "";
+    my $has_A = 0;
+    for (my $i = 0; $i < @q; $i++) {
+        $has_A = 1 if $q[$i] eq "-A";
+        $part = $q[$i + 1] if $q[$i] eq "-p" && $i + 1 < @q;
+    }
+    push @q, "-A", "mu3e" if $part eq "mu3e" && !$has_A;
+    return @q;
+}
+
+sub _hadd_rc {
+    my ($log) = @_;
+    my $rc = -1;
+    if (open my $lf, "<", $log) {
+        while (my $line = <$lf>) {
+            $rc = 0 + $1 if $line =~ /hadd_rc=(\d+)/;
+        }
+        close $lf;
+    }
+    return $rc;
+}
+
+sub _csh_quote {
+    my ($s) = @_;
+    $s =~ s/([\\\$\"`])/\\$1/g;
+    return "\"$s\"";
+}
+
+sub _write_hadd_csh {
+    my ($script, $out, @in) = @_;
+    open my $fh, ">", $script or die "SlurmBatch: cannot write $script: $!\n";
+    print $fh "#! /bin/csh -f\n";
+    print $fh "hadd ", join(" ", map { _csh_quote($_) } ($out, @in)), "\n";
+    print $fh "set rc = \$status\n";
+    print $fh "echo \"hadd_rc=\$rc\"\n";
+    print $fh "echo \"run: This is the end, my friend\"\n";
+    print $fh "exit \$rc\n";
+    close $fh or die "SlurmBatch: cannot close $script: $!\n";
+    chmod 0755, $script;
 }
 
 1;
