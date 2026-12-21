@@ -277,6 +277,11 @@ print($banner, "\n");
 
 my $cfg = load_config($cfg_file, $host);
 prompt_apply_area($cfg, _opts());
+# The batch job re-invokes this prompt on a compute node. Store the
+# invocation so that job loads the same config, workdir, and platform.
+my $cfg_abs = ($cfg_file =~ m{^/}) ? $cfg_file : abs_path($cfg_file);
+$cfg->{_prompt_config} = (defined $cfg_abs && $cfg_abs ne "") ? $cfg_abs : $cfg_file;
+$cfg->{_prompt_setup} = $setup_name;
 
 my %opts = _opts();
 

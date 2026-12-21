@@ -1,0 +1,160 @@
+#! /usr/bin/perl
+# batch_pipeline — one SLURM job runs the task list in batch_pipeline.
+#
+# The list is a pipeline alias or a comma-separated task list, for example
+#   batch_pipeline: postdqm
+#   pipeline_alias: postdqm=minalyzer_pdf,fillQualityPixels,cdb_pixelqualitylmv2
+#
+# The login node submits the job and waits. The job re-invokes ./prompt
+# with -P set to that list, so the tasks run in order on the compute node.
+# ./prompt -P batch_pipeline pool100 RUN keeps 100 of these jobs in flight.
+#
+# irun, or a host without sbatch, runs the same list on this node.
+use strict;
+use warnings;
+use Cwd qw(getcwd);
+use File::Path qw(make_path);
+use FindBin;
+use lib "$FindBin::Bin/..";
+use TaskLib;
+use SlurmBatch;
+
+my ($run, $ctxfile) = TaskLib::args(@ARGV);
+my $ctx = TaskLib::load($ctxfile);
+my $name = "batch_pipeline";
+
+my $list = $ctx->{batch_pipeline} // "";
+$list =~ s/^\s+|\s+$//g;
+my $prompt_dir = $ctx->{prompt_dir} // "";
+my $config = $ctx->{prompt_config} // "";
+my $platform = $ctx->{platform} // "";
+my $setup = $ctx->{prompt_setup} // "";
+
+my @inner = ("./prompt");
+push @inner, "-c", $config if $config ne "";
+push @inner, "-H", $platform if $platform ne "";
+push @inner, "-s", $setup if $setup ne "";
+push @inner, "-f" if $ctx->{force};
+push @inner, "-z" if $ctx->{no_upload};
+my $mem = $ctx->{slurm_mem} // "";
+push @inner, "-M", $mem if $mem ne "";
+push @inner, "-P", $list, "run", $run;
+
+if ($list eq "") {
+    TaskLib::task_log($ctx, $name, "batch_pipeline unset (pipeline alias or task list)");
+    exit 2;
+}
+if ($prompt_dir eq "" || !-x "$prompt_dir/prompt") {
+    TaskLib::task_log($ctx, $name, "prompt missing: $prompt_dir/prompt");
+    exit 2;
+}
+
+my $local = $ctx->{interactive} || !-x "/usr/bin/sbatch";
+if ($ctx->{dry_run}) {
+    if ($local) {
+        TaskLib::task_log($ctx, $name, "would: (cd $prompt_dir && @inner)");
+    } else {
+        TaskLib::task_log($ctx, $name, "would: sbatch one job for @inner");
+    }
+    exit 0;
+}
+
+if ($local) {
+    my $why = $ctx->{interactive} ? "interactive" : "no sbatch";
+    TaskLib::task_log($ctx, $name, "$why: (cd $prompt_dir && @inner)");
+    my $cwd = getcwd();
+    chdir($prompt_dir) or die "batch_pipeline: cannot chdir $prompt_dir: $!\n";
+    my $rc = system(@inner);
+    chdir($cwd) or die "batch_pipeline: cannot chdir back to $cwd: $!\n";
+    exit(($rc == 0) ? 0 : 2);
+}
+
+my $logdir = $ctx->{log_dir} // "";
+if ($logdir eq "") {
+    TaskLib::task_log($ctx, $name, "log_dir unset");
+    exit 2;
+}
+make_path($logdir);
+
+my $script = "$logdir/batch_pipeline.csh";
+my $log = "$logdir/batch_pipeline.slurm.log";
+my $err = "$logdir/batch_pipeline.slurm.err";
+_write_csh($script, $prompt_dir, \@inner);
+
+my $jobmem = ($mem ne "") ? $mem : "8G";
+my @q = SlurmBatch::_sbatch_queue($ctx);
+my @cmd = (
+    "/usr/bin/sbatch", "-J", "bp$run", @q,
+    "--mem=$jobmem", "--time=04:00:00",
+    "-o", $log, "-e", $err, $script,
+);
+TaskLib::task_log($ctx, $name, "SLURM: @cmd");
+
+my $pid = open(my $rh, "-|", @cmd);
+die "batch_pipeline: cannot run @cmd: $!\n" unless defined $pid;
+my $sout = "";
+while (my $line = <$rh>) {
+    $sout .= $line;
+    print $line;
+}
+close $rh;
+if ($? != 0) {
+    TaskLib::task_log($ctx, $name, "sbatch exited " . ($? >> 8));
+    exit 2;
+}
+my ($sid) = ($sout =~ /Submitted batch job\s+([0-9]+)/);
+if (!defined $sid || $sid <= 0) {
+    TaskLib::task_log($ctx, $name, "sbatch returned no job id");
+    exit 2;
+}
+TaskLib::task_log($ctx, $name, "SLURM job $sid  list=$list");
+SlurmBatch::wait_jobs($ctx, $name, $logdir, { $sid => "batch_pipeline.slurm.log" });
+
+my $rc = _batch_rc($log);
+if ($rc != 0) {
+    sleep 10;
+    $rc = _batch_rc($log);
+}
+if ($rc != 0) {
+    TaskLib::task_log($ctx, $name, "batch pipeline failed (batch_rc=$rc) run $run");
+    exit 2;
+}
+TaskLib::task_log($ctx, $name, "batch pipeline ok run $run");
+exit 0;
+
+sub _csh_quote {
+    my ($s) = @_;
+    $s =~ s/([\\\$\"`])/\\$1/g;
+    return "\"$s\"";
+}
+
+sub _write_csh {
+    my ($script, $dir, $argv) = @_;
+    open my $fh, ">", $script or die "batch_pipeline: cannot write $script: $!\n";
+    print $fh "#! /bin/csh -f\n";
+    print $fh "cd ", _csh_quote($dir), "\n";
+    print $fh "if ( \$status != 0 ) then\n";
+    print $fh "    echo \"batch_rc=2\"\n";
+    print $fh "    echo \"run: This is the end, my friend\"\n";
+    print $fh "    exit 2\n";
+    print $fh "endif\n";
+    print $fh join(" ", map { _csh_quote($_) } @$argv), "\n";
+    print $fh "set rc = \$status\n";
+    print $fh "echo \"batch_rc=\$rc\"\n";
+    print $fh "echo \"run: This is the end, my friend\"\n";
+    print $fh "exit \$rc\n";
+    close $fh or die "batch_pipeline: cannot close $script: $!\n";
+    chmod 0755, $script;
+}
+
+sub _batch_rc {
+    my ($log) = @_;
+    my $rc = -1;
+    if (open my $lf, "<", $log) {
+        while (my $line = <$lf>) {
+            $rc = 0 + $1 if $line =~ /batch_rc=(\d+)/;
+        }
+        close $lf;
+    }
+    return $rc;
+}
