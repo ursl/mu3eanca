@@ -6,6 +6,7 @@
 #include <iostream>
 #include <fstream>
 #include <sstream>
+#include <iomanip>
 #include <cctype>
 #include <algorithm>
 #include <map>
@@ -289,8 +290,29 @@ string calFibreQualityV2::printBLOBString(string blob, int verbosity) {
 
 
 // ----------------------------------------------------------------------
-void calFibreQualityV2::writeCSV(string /*filename*/) {
- 
+void calFibreQualityV2::writeCSV(string filename) {
+  ofstream OUTS(filename);
+  if (!OUTS.is_open()) {
+    cout << "calFibreQualityV2::writeCSV> Error, file " + filename + " not opened" << endl;
+    return;
+  }
+  // Same column order as readCSV and the ideal fibre CSV.
+  OUTS << "#id, lock, hasData, quality, threshold, efficiency, n_masked_ch, mean_offset, set_pe" << endl;
+  OUTS << setprecision(17);
+  for (auto it: fMapConstants) {
+    const constants& a = it.second;
+    OUTS << it.first
+         << ", " << a.lock
+         << ", " << a.hasData
+         << ", " << a.quality
+         << ", " << a.threshold
+         << ", " << a.efficiency
+         << ", " << a.n_masked_ch
+         << ", " << a.mean_offset
+         << ", " << a.set_pe
+         << endl;
+  }
+  OUTS.close();
 }
 
 // ----------------------------------------------------------------------
