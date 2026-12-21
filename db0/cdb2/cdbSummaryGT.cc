@@ -14,6 +14,7 @@
 #include "calEventStuffV3.hh"
 #include "calFibreAlignment.hh"
 #include "calFibreQuality.hh"
+#include "calFibreQualityV2.hh"
 #include "calMppcAlignment.hh"
 #include "calPixelAlignment.hh"
 #include "calPixelEfficiency.hh"
@@ -99,7 +100,8 @@ calAbs* getCalClass(string tag, cdbAbs* pDB) {
   else if (tag.find("eventstuffv3") == 0) cal = new calEventStuffV3(pDB);
   else if (tag.find("eventstuffv2") == 0) cal = new calEventStuffV3(pDB);
   else if (tag.find("fibrealignment") == 0) cal = new calFibreAlignment(pDB);
-  else if (tag.find("fibrequality") == 0) cal = new calFibreQuality(pDB);
+  else if (tag.find("fibrequalityv2_") == 0) cal = new calFibreQualityV2(pDB);
+  else if (tag.find("fibrequality_") == 0) cal = new calFibreQualityV2(pDB);
   else if (tag.find("mppcalignment") == 0) cal = new calMppcAlignment(pDB);
   else if (tag.find("pixelalignment") == 0) cal = new calPixelAlignment(pDB);
   else if (tag.find("pixelqualitylmv2_") == 0) cal = new calPixelQualityLMV2(pDB);

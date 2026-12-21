@@ -235,6 +235,16 @@ int main(int argc, const char* argv[]) {
     return 0;
   }
 
+  if (mode == "fibrequalityv2-ideal") {
+    if (filename == "unset") {
+      cout << "Error: filename is unset" << endl;
+      cout << "Usage: cdbRunPayloadWriter -m fibrequalityv2-ideal -f filename [-t filterMode]" << endl;
+      return 0;
+    }
+    string filter = (tagname != "unset") ? tagname : string("ideal");
+    writer.writeFibreQualityV2IdealInput(filename, filter);
+    return 0;
+  }
   if (mode == "fibrequality-ideal") {
     if (filename == "unset") {
       cout << "Error: filename is unset" << endl;

@@ -7,6 +7,7 @@
 #include "calEventStuffV3.hh"
 #include "calFibreAlignment.hh"
 #include "calFibreQuality.hh"
+#include "calFibreQualityV2.hh"
 #include "calMppcAlignment.hh"
 #include "calPixelAlignment.hh"
 #include "calPixelEfficiency.hh"
@@ -97,8 +98,11 @@ calAbs* Mu3eCalFactory::createClassWithDB(string name, string tag, cdbAbs *db) {
     a = new calEventStuffV3(db, tag);
   } else if (name.find("fibrealignment_") != string::npos) {
     a = new calFibreAlignment(db, tag);
+  } else if (name.find("fibrequalityv2_") != string::npos)  {
+    a = new calFibreQualityV2(db, tag);
   } else if (name.find("fibrequality_") != string::npos)  {
-    a = new calFibreQuality(db, tag);
+    // -- NB: new class for old tag!
+    a = new calFibreQualityV2(db, tag);
   } else if (name.find("mppcalignment_") != string::npos)  {
     a = new calMppcAlignment(db, tag);
   } else if (name.find("pixelalignment_") != string::npos) {
@@ -156,8 +160,11 @@ calAbs* Mu3eCalFactory::createClassFromFile(string hash, string dir) {
     a = new calEventStuffV3();
   } else if (hash.find("fibrealignment_") != string::npos) {
     a = new calFibreAlignment();
+  } else if (hash.find("fibrequalityv2_") != string::npos)  {
+    a = new calFibreQualityV2();
   } else if (hash.find("fibrequality_") != string::npos)  {
-    a = new calFibreQuality();
+    // -- NB: new class for old tag!
+    a = new calFibreQualityV2();
   } else if (hash.find("mppcalignment_") != string::npos)  {
     a = new calMppcAlignment();
   } else if (hash.find("pixelalignment_") != string::npos) {

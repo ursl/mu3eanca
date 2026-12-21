@@ -75,7 +75,7 @@ LFILES = cdbAbs.o  cdbJSON.o cdbRest.o calAbs.o cdbMongo.o \
          calPixelAlignment.o calFibreAlignment.o  \
          calMppcAlignment.o calTileAlignment.o \
          calPixelQualityLM.o calPixelQualityLMV2.o calPixelMask.o \
-         calTileQuality.o calFibreQuality.o \
+         calTileQuality.o calFibreQuality.o calFibreQualityV2.o \
          calPixelTimeCalibration.o calPixelEfficiency.o\
          calTileTimeCalibration.o \
          calCablingMap.o calPixelCablingMap.o \

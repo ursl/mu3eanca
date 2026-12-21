@@ -28,6 +28,7 @@
 #include "calEventStuffV3.hh"
 #include "calFibreAlignment.hh"
 #include "calFibreQuality.hh"
+#include "calFibreQualityV2.hh"
 #include "calMppcAlignment.hh"
 #include "calPixelAlignment.hh"
 #include "calPixelQualityLM.hh"
@@ -1035,6 +1036,15 @@ void cdbPayloadWriter::run(int argc, const char* argv[]) {
         if (1 == irun) didRunOne = true;
         cout << "filename = " << filename << " srun ->" << srun << "<- run = " << irun << endl;
         writePixelQualityLMV2Payloads(payloaddir, gt, filename, annotation, irun);
+      } else if (cal == "fibrequalityv2") {
+        replaceAll(srun, ".csv", "");
+        replaceAll(srun, inputfiledir, "");
+        replaceAll(srun, "/", "");
+        replaceAll(srun, "run", "");
+        int irun = ::stoi(srun);
+        if (1 == irun) didRunOne = true;
+        cout << "filename = " << filename << " srun ->" << srun << "<- run = " << irun << endl;
+        writeFibreQualityV2Payloads(payloaddir, gt, filename, annotation, irun);
       } else if (cal == "fibrequality") {
         replaceAll(srun, ".csv", "");
         replaceAll(srun, inputfiledir, "");
@@ -1095,7 +1105,9 @@ void cdbPayloadWriter::run(int argc, const char* argv[]) {
   if (string::npos != cal.find("cablingmap")) {
     writeCablingMapPayloads(payloaddir, gt, filename, annotation, iov, mode);
   }
-  if (string::npos != cal.find("fibrequality")) {
+  if (string::npos != cal.find("fibrequalityv2")) {
+    writeFibreQualityV2Payloads(payloaddir, gt, filename, annotation, iov);
+  } else if (string::npos != cal.find("fibrequality")) {
     writeFibreQualityPayloads(payloaddir, gt, filename, annotation, iov);
   }
   if (string::npos != cal.find("tilequality")) {
@@ -1655,6 +1667,43 @@ void cdbPayloadWriter::writeTileQualityIdealInput(string filename, std::string m
   }
   ONS << "}" << endl;
   ONS.close();
+}
+
+
+// ----------------------------------------------------------------------
+void cdbPayloadWriter::writeFibreQualityV2IdealInput(string filename, std::string mode) {
+  cout << "   ->cdbWritePayload::writeFibreQualityV2IdealInput> writing fibre IDs to file " << filename
+      << " for mode " << mode
+       << endl;
+
+  vector<unsigned int> vFibreIDs;
+  fillFibreIDs(vFibreIDs, mode);
+
+  ofstream ONS;
+  ONS.open(filename);
+  // id, lock, hasData, quality, threshold, efficiency, n_masked_ch, mean_offset, set_pe
+  for (auto &id : vFibreIDs) {
+    ONS << id << ", 1, 1, 1, 10., 1.0, 0, 0.0, 0.0" << endl;
+  }
+  ONS.close();
+}
+
+
+// ----------------------------------------------------------------------
+void cdbPayloadWriter::writeFibreQualityV2Payloads(string payloaddir, string gt, string filename, string annotation, int iov) {
+  cout << "   ->cdbInitGT> writing local template fibrequalityv2 payloads" << endl;
+  calFibreQualityV2 *cfq = new calFibreQualityV2();
+  cfq->readCSV(filename);
+  string spl = cfq->makeBLOB();
+  string hash = "tag_fibrequalityv2_" + gt + "_iov_" + to_string(iov);
+  payload pl;
+  pl.fHash = hash;
+  pl.fComment = annotation;
+  pl.fSchema  = cfq->getSchema();
+  pl.fBLOB = spl;
+  cfq->writePayloadToFile(hash, payloaddir, pl);
+  cout << "   ->cdbWritePayload> writing IOV " << iov << " with " << hash << " and comment " << pl.fComment << endl;
+  delete cfq;
 }
 
 

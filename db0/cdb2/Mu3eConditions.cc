@@ -81,7 +81,9 @@ Mu3eConditions::Mu3eConditions(std::string gt, cdbAbs *db) : fDB(db), fGT(gt) {
 
   cal = createClass("fibrealignment_");
   if (cal) cal->setVerbosity(verbose);
-  cal = createClass("fibrequality_");
+  //cal = createClass("fibrequality_");
+  //if (cal) cal->setVerbosity(verbose);
+  cal = createClass("fibrequalityv2_");
   if (cal) cal->setVerbosity(verbose);
 
   cal = createClass("mppcalignment_");
@@ -127,6 +129,10 @@ calAbs* Mu3eConditions::createClass(string name) {
     name = "eventstuffv3_";
     cout << "Mu3eConditions::createClass> INFO: eventstuffv2_ is deprecated, using eventstuffv3_ instead" << endl;
   }
+  if (name == "fibrequality_") {
+    name = "fibrequalityv2_";
+    cout << "Mu3eConditions::createClass> INFO: fibrequality_ is deprecated, using fibrequalityv2_ instead" << endl;
+  }
 
   string tag("nada");
   for (auto it : fTags) {
@@ -148,6 +154,21 @@ calAbs* Mu3eConditions::createClass(string name) {
         tag = it;
         cout << "Mu3eConditions::createClass> INFO: no pixelqualitylmv2_ in GT " << fGT
              << ", registering " << tag << " as calPixelQualityLMV2" << endl;
+        break;
+      }
+    }
+  }
+
+  // -- old GT: fibrequality_XX is present, fibrequalityv2_ is not.
+  //    The class name stays fibrequalityv2_ so the factory builds V2.
+  //    The registration key stays the real tag, so the IOV hash stays valid.
+  //    "fibrequality_" does not match a v2 tag: the character after "y" is "v".
+  if ((string::npos != tag.find("nada")) && (name == "fibrequalityv2_")) {
+    for (auto it : fTags) {
+      if (string::npos != it.find("fibrequality_")) {
+        tag = it;
+        cout << "Mu3eConditions::createClass> INFO: no fibrequalityv2_ in GT " << fGT
+             << ", registering " << tag << " as calFibreQualityV2" << endl;
         break;
       }
     }
@@ -280,7 +301,9 @@ vector<string> Mu3eConditions::getTags(string filter) {
 calAbs* Mu3eConditions::getCalibration(std::string name) {
   // -- pixelqualitylmv2_ falls back to a registered pixelqualitylm_XX key.
   //    eventstuffv3_ falls back to a registered eventstuffv2_XX key.
-  //    The new key wins when both are present. The "_" keeps the two names apart.
+  //    fibrequalityv2_ falls back to a registered fibrequality_XX key.
+  //    The new key wins when both are present.
+  //    "fibrequality_" does not match a v2 tag: the character after "y" is "v".
   calAbs *legacy(0);
   for (auto it: fCalibrations) {
     if (fVerbose > 10) cout << "  Mu3eConditions::getCalibration> looking at " << it.first << endl;
@@ -291,10 +314,15 @@ calAbs* Mu3eConditions::getCalibration(std::string name) {
     if ((name == "eventstuffv3_") && (string::npos != it.first.find("eventstuffv2_"))) {
       legacy = it.second;
     }
+    if ((name == "fibrequalityv2_") && (string::npos != it.first.find("fibrequality_"))) {
+      legacy = it.second;
+    }
   }
   if (legacy) {
     if (name == "eventstuffv3_") {
       cout << "Mu3eConditions::getCalibration> INFO: eventstuffv3_ not registered, using eventstuffv2_" << endl;
+    } else if (name == "fibrequalityv2_") {
+      cout << "Mu3eConditions::getCalibration> INFO: fibrequalityv2_ not registered, using fibrequality_" << endl;
     } else {
       cout << "Mu3eConditions::getCalibration> INFO: pixelqualitylmv2_ not registered, using pixelqualitylm_" << endl;
     }

@@ -91,7 +91,7 @@ int main(int argc, const char* argv[]) {
     {"mcidealv9.0V0", {
       .gt = "mcidealv9.0V0",
       .tags = {"cablingmap_ideal", "detsetupv1_ideal", "eventstuffv3_ideal", 
-               "fibrealignment_", "fibrequality_ideal",
+               "fibrealignment_", "fibrequalityv2_ideal",
                "mppcalignment_", 
                "pixelalignment_", "pixelqualitylmv2_ideal", "pixelefficiency_ideal", "pixeltimecalibration_ideal", 
                "tilealignment_", "tilequality_ideal", "tiletimecalibration_ideal"},
@@ -99,7 +99,7 @@ int main(int argc, const char* argv[]) {
       .tagComments = {
         {"cablingmap_ideal", "Ideal cabling map"},
         {"detsetupv1_ideal", "Ideal with magnet turned on."},
-        {"fibrequality_ideal", "Perfect fibre detector with no deficiencies."},
+        {"fibrequalityv2_ideal", "Perfect fibre detector with no deficiencies."},
         {"pixelqualitylmv2_ideal", "Perfect pixel detector with no deficiencies."},
         {"pixelefficiency_ideal", "Fully efficient for complete pixel detector."},
         {"pixeltimecalibration_ideal", "Pixel time calibration for the entire detector with zero shifts and uncertainties, i.e. no time walk corrections for ideal MC."},
@@ -111,7 +111,7 @@ int main(int argc, const char* argv[]) {
     {"datav9.0=2026V0", {
       .gt = "datav9.0=2026V0",
       .tags = {"cablingmap_", "detsetupv1_", "eventstuffv3_datav7.1=2026V0", 
-               "fibrealignment_", "fibrequality_", 
+               "fibrealignment_", "fibrequalityv2_", 
                "mppcalignment_",    
                "pixelalignment_", "pixelqualitylmv2_", "pixelefficiency_", "pixeltimecalibration_", 
                "tilealignment_", "tilequality_", "tiletimecalibration_"},
@@ -127,7 +127,7 @@ int main(int argc, const char* argv[]) {
     {"mcrealisticv9.0=2026V0", {
       .gt = "mcrealisticv9=2026V0",
       .tags = {"cablingmap_ideal", "detsetupv1_", "eventstuffv3_datav7.1=2026V0", 
-               "fibrealignment_", "fibrequality_datav9.0=2026V0", 
+               "fibrealignment_", "fibrequalityv2_datav9.0=2026V0", 
                "mppcalignment_", 
                "pixelalignment_", "pixelefficiency_datav9.0=2026V0", "pixelqualitylmv2_datav9.0=2026V0", "pixeltimecalibration_", 
                "tilealignment_", "tilequality_datav9.0=2026V0",  "tiletimecalibration_", 
@@ -517,6 +517,14 @@ int main(int argc, const char* argv[]) {
         //remove(asciiFilename.c_str());
       }
 
+
+      if (string::npos != it2.find("fibrequalityv2_")) {
+        asciiFilename = string(LOCALDIR) + "/tmp-fibrequalityv2-" + tagLabel + ".csv";
+        writer.writeFibreQualityV2IdealInput(asciiFilename, payloadMode);
+        writer.writeFibreQualityV2Payloads(payloaddir, tagLabel, asciiFilename, its.second.tagComments[it2], 1);
+        writeInitialTag(jsondir, gt, it2, its.second.tagComments[it2]);
+        //remove(asciiFilename.c_str());
+      }
 
       if (string::npos != it2.find("fibrequality_")) {  
         asciiFilename = string(LOCALDIR) + "/tmp-fibrequality-" + tagLabel + ".csv";

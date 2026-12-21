@@ -49,6 +49,8 @@ public:
   // -- QUALITY/MASK payloads
   void writeFibreQualityPayloads(std::string payloaddir, std::string gt, std::string filename, std::string annotation, int iov);
   void writeFibreQualityIdealInput(std::string filename, std::string mode = "all");
+  void writeFibreQualityV2Payloads(std::string payloaddir, std::string gt, std::string filename, std::string annotation, int iov);
+  void writeFibreQualityV2IdealInput(std::string filename, std::string mode = "all");
 
   void writePixelQualityLMV2Payloads(std::string payloaddir, std::string gt, std::string filename, std::string annotation, int iov);
   void writePixelQualityLMV2IdealInput(std::string filename, std::string mode = "all");
