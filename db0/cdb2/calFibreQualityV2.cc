@@ -171,6 +171,7 @@ void calFibreQualityV2::calculate(string hash) {
     cq.n_masked_ch = blob2Int(getData(ibuffer));
     cq.mean_offset = blob2Double(getData(ibuffer));
     cq.set_pe = blob2Double(getData(ibuffer));
+    cq.masked = 0;
     fMapConstants.insert(make_pair(cq.id, cq));
   }
   if (fVerbose > 0) cout << " inserted " << fMapConstants.size() << " constants" << endl;
@@ -203,6 +204,7 @@ void calFibreQualityV2::calculate1(string hash) {
     cq.n_masked_ch = 0;
     cq.mean_offset = 0.0;
     cq.set_pe = 0.0;
+    cq.masked = 0;
     fMapConstants.insert(make_pair(cq.id, cq));
   }
   if (fVerbose > 0) cout << " inserted " << fMapConstants.size() << " constants" << endl;
@@ -331,6 +333,7 @@ void calFibreQualityV2::readCSV(string filename) {
       vector<string> tokens = split(sline, ',');
       constants a;
       uint32_t id = stoi(tokens[0]);
+      a.id = id;
       a.lock = stoi(tokens[1]);
       a.hasData = stoi(tokens[2]);
       a.quality = stoi(tokens[3]);
@@ -340,9 +343,87 @@ void calFibreQualityV2::readCSV(string filename) {
       a.n_masked_ch = (tokens.size() > 6) ? stoi(tokens[6]) : 0;
       a.mean_offset = (tokens.size() > 7) ? stod(tokens[7]) : 0.0;
       a.set_pe = (tokens.size() > 8) ? stod(tokens[8]) : 0.0;
+      a.masked = 0;
       fMapConstants.insert(make_pair(id, a));
     }
   }
   INS.close();
+  fMapConstantsIt = fMapConstants.begin();
+}
 
+// ----------------------------------------------------------------------
+void calFibreQualityV2::writeJSON(string filename) {
+  ofstream OUTS(filename);
+  if (!OUTS.is_open()) {
+    cout << "calFibreQualityV2::writeJSON> Error, file " + filename + " not opened" << endl;
+    return;
+  }
+  json j;
+  j["Detector"]["Fibre"] = json::array();
+  for (auto it: fMapConstants) {
+    const constants& a = it.second;
+    json fibre;
+    fibre["id"] = it.first;
+    fibre["quality"] = a.quality;
+    fibre["lock"] = a.lock;
+    fibre["hasData"] = a.hasData;
+    fibre["masked"] = a.masked;
+    fibre["threshold"] = a.threshold;
+    fibre["efficiency"] = a.efficiency;
+    fibre["n_masked_ch"] = a.n_masked_ch;
+    fibre["mean_offset"] = a.mean_offset;
+    // detector_status writes set_pe as an integer, e.g. 2.
+    if (a.set_pe == static_cast<int>(a.set_pe)) {
+      fibre["set_pe"] = static_cast<int>(a.set_pe);
+    } else {
+      fibre["set_pe"] = a.set_pe;
+    }
+    j["Detector"]["Fibre"].push_back(fibre);
+  }
+  OUTS << j.dump(2) << endl;
+  OUTS.close();
+}
+
+// ----------------------------------------------------------------------
+void calFibreQualityV2::readJSON(string filename) {
+  ifstream INS(filename);
+  if (!INS.is_open()) {
+    cout << "calFibreQualityV2::readJSON> Error, file " + filename + " not found" << endl;
+    return;
+  }
+  json j;
+  INS >> j;
+  INS.close();
+
+  const json* fibres = nullptr;
+  if (j.is_array()) {
+    fibres = &j;
+  } else if (j.contains("Detector") && j["Detector"].contains("Fibre") && j["Detector"]["Fibre"].is_array()) {
+    fibres = &j["Detector"]["Fibre"];
+  } else if (j.contains("Fibre") && j["Fibre"].is_array()) {
+    fibres = &j["Fibre"];
+  }
+  if (!fibres) {
+    cout << "calFibreQualityV2::readJSON> Error, no Fibre array in " << filename << endl;
+    return;
+  }
+
+  fMapConstants.clear();
+  for (const auto& fibre : *fibres) {
+    constants a{};
+    a.id = fibre.at("id").get<uint32_t>();
+    a.quality = fibre.at("quality").get<int>();
+    a.lock = fibre.at("lock").get<int>();
+    a.hasData = fibre.at("hasData").get<int>();
+    a.masked = fibre.contains("masked") ? fibre.at("masked").get<int>() : 0;
+    a.threshold = fibre.at("threshold").get<double>();
+    a.efficiency = fibre.at("efficiency").get<double>();
+    a.n_masked_ch = fibre.at("n_masked_ch").get<int>();
+    a.mean_offset = fibre.at("mean_offset").get<double>();
+    a.set_pe = fibre.at("set_pe").get<double>();
+    fMapConstants.insert(make_pair(a.id, a));
+  }
+  fMapConstantsIt = fMapConstants.begin();
+  if (fVerbose > 0) cout << "calFibreQualityV2::readJSON> read " << fMapConstants.size()
+                         << " ASICs from " << filename << endl;
 }

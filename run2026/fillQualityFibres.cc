@@ -3,52 +3,27 @@
 #include <sstream>
 #include <cstdlib>
 #include <vector>
-#include <map>
-#include <set>
 #include <string.h>
-#include <chrono>
-#include <algorithm> // for std::lower_bound
+#include <algorithm>
 #include <dirent.h>
 #include <sys/stat.h>
 
-#include <fstream>
-
-#include "Mu3eConditions.hh"
-#include "calFibreQuality.hh"
-
-#include <nlohmann/json.hpp>
-using json = nlohmann::ordered_json;
-
-#include "cdbJSON.hh"
-#include "base64.hh"
-
-#include "TCanvas.h"
-#include "TStyle.h"
-#include "TFile.h"
-#include "TTree.h"
-#include "TH2F.h"
-#include "TMath.h"
-#include "TKey.h"
-#include "TROOT.h"
+#include "calFibreQualityV2.hh"
 
 using namespace std;
 
 // ----------------------------------------------------------------------
-// fillFibresQuality
+// fillQualityFibres
 // ------------------
-// Two tasks:
-// 1. parse FIBRE JSON file into CSV files per run
-// 2. create payloads for each run
-// 
+// Read Detector.Fibre from detector_status_runRUN.json and write a
+// fibrequalityv2_ payload.
+//
 // Usage:
 // ------
-// ./bin/fillQualityFibres -d csv -f ~/Downloads/scifi_run_range.json
-// ./bin/fillQualityFibres -d csv -p payloads
-// 
+// ./bin/fillQualityFibres -f ~/Downloads/detector_status_run23752.json -p payloads -g datav9.0=2026V0
+// ./bin/fillQualityFibres -d json -p payloads -g datav6.3=2025V0
+//
 // ----------------------------------------------------------------------
-
-#define JSONDIR "/Users/ursl/data/mu3e/cdb"
-
 
 // ----------------------------------------------------------------------
 void createPayload(string hash, calAbs *cal, string dirname, string schema, string comment) {
@@ -62,29 +37,33 @@ void createPayload(string hash, calAbs *cal, string dirname, string schema, stri
 }
 
 // ----------------------------------------------------------------------
-vector<string> getFilesInDirectory(const string& dirname) {
+int runFromStatusFilename(const string& filename) {
+  string base = filename;
+  size_t slash = base.find_last_of("/\\");
+  if (slash != string::npos) base = base.substr(slash + 1);
+  size_t pos = base.find("run");
+  if (pos == string::npos) return -1;
+  return stoi(base.substr(pos + 3));
+}
+
+// ----------------------------------------------------------------------
+vector<string> getStatusFiles(const string& dirname) {
   vector<string> files;
   DIR *dir = opendir(dirname.c_str());
   if (dir == nullptr) {
     cerr << "Error: Cannot open directory " << dirname << endl;
     return files;
   }
-  
+
   struct dirent *entry;
   while ((entry = readdir(dir)) != nullptr) {
-    // Skip . and ..
-    if (entry->d_name[0] == '.') {
-      continue;
-    }
-    
+    if (entry->d_name[0] == '.') continue;
     string fullpath = dirname + "/" + string(entry->d_name);
     struct stat path_stat;
-    if (stat(fullpath.c_str(), &path_stat) == 0) {
-      // Only add regular files, not directories
-      if (S_ISREG(path_stat.st_mode)) {
-        if (fullpath.find("fibre-asics-") != string::npos) {
-          files.push_back(fullpath);
-        }
+    if (stat(fullpath.c_str(), &path_stat) == 0 && S_ISREG(path_stat.st_mode)) {
+      if (fullpath.find("detector_status_run") != string::npos
+          && fullpath.find(".json") != string::npos) {
+        files.push_back(fullpath);
       }
     }
   }
@@ -94,157 +73,60 @@ vector<string> getFilesInDirectory(const string& dirname) {
 }
 
 // ----------------------------------------------------------------------
-struct AsicData {
-  bool lock;
-  bool hasData;
-  double threshold;
-};
-
-// ----------------------------------------------------------------------
-void parseFibreJSON(string filename, string dirname) {
-  cout << "parseFibreJSON with filename = " << filename << " and dirname = " << dirname << endl;
-  // -- read in the JSON file
-  json j;
-  ifstream ifs(filename);
-  ifs >> j;
-  ifs.close();
-  cout << "j = " << j.dump(2) << endl;
-  
-  // -- Invert: collect data by run number (currently organized by ASIC ID with run ranges)
-  // Structure: {"8": [{"start run": 3481, "end run": 3498, "mean mask": 14.9375, "at leas one time locked": false, "at leas one time data": false}, ...]}
-  // Each object: {"start run": int, "end run": int, "mean mask": double, "at leas one time locked": bool, "at leas one time data": bool}
-  
-  // First pass: collect all run numbers and their ASIC data
-  map<int, map<int, AsicData>> runsData; // run -> asicID -> (lock, hasData, threshold)
-  set<int> allRuns;
-  
-  for (auto asicItem : j.items()) {
-    string asicIDStr = asicItem.key();
-    // Skip special keys like "Run_number"
-    if (asicIDStr == "Run_number") continue;
-    
-    // Skip empty arrays
-    if (asicItem.value().is_array() && asicItem.value().size() == 0) continue;
-    
-    int asicID = stoi(asicIDStr);
-    
-    if (asicItem.value().is_array()) {
-      // For each run range in this ASIC
-      for (auto rangeObj : asicItem.value()) {
-        if (rangeObj.is_object()) {
-          // Extract fields (handling typos in field names)
-          int startRun = rangeObj["start run"].get<int>();
-          int endRun = rangeObj["end run"].get<int>();
-          double threshold = rangeObj["mean mask"].get<double>();
-          bool lock = rangeObj["at leas one time locked"].get<bool>();
-          bool hasData = rangeObj["at leas one time data"].get<bool>();
-          
-          // Expand the run range to individual runs
-          for (int run = startRun; run <= endRun; ++run) {
-            allRuns.insert(run);
-            AsicData data;
-            data.lock = lock;
-            data.hasData = hasData;
-            data.threshold = threshold;
-            runsData[run][asicID] = data;
-          }
-        }
-      }
-    }
+void createPayloadFromJSON(string filename, string payloaddir, string gt) {
+  int runNumber = runFromStatusFilename(filename);
+  if (runNumber < 0) {
+    cout << "fillQualityFibres> Error, cannot read run number from " << filename << endl;
+    return;
   }
-  
-  // -- Write CSV files per run
-  for (int runNumber : allRuns) {
-    string csvfilename = dirname + "/fibre-asics-" + to_string(runNumber) + ".csv";
-    
-    ofstream ofs;
-    ofs.open(csvfilename);
-    
-    // Write header: #ASIC ID, lock, has_data, quality, threshold, efficiency
-    ofs << "#ASIC ID, lock, has_data, quality, threshold, efficiency" << endl;
-    
-    map<int, AsicData>& runAsics = runsData[runNumber];
-    
-    // Write one line per ASIC (all ASICs 0-95)
-    int asicCount = 0;
-    for (int asicID = 0; asicID <= 95; ++asicID) {
-      int lock = 0;
-      int hasData = 0;
-      double threshold = 0.0;
-      
-      // Check if this ASIC has data for this run
-      if (runAsics.find(asicID) != runAsics.end()) {
-        lock = runAsics[asicID].lock ? 1 : 0;
-        hasData = runAsics[asicID].hasData ? 1 : 0;
-        threshold = runAsics[asicID].threshold;
-      }
-      
-      // Quality is the logical AND of has_data and lock
-      int quality = (hasData == 1 && lock == 1) ? 1 : 0;
-      
-      // Efficiency is 0 if both lock and has_data are 0, otherwise 1
-      int efficiency = (lock == 0 && hasData == 0) ? 0 : 1;
-      
-      ofs << asicID << ", " << lock << ", " << hasData << ", " << quality << ", " << threshold << ", " << efficiency << endl;
-      asicCount++;
-    }
-    
-    ofs.close();
-    cout << "   -> wrote CSV file " << csvfilename << " for run " << runNumber << " with " << asicCount << " ASICs" << endl;
-  }
-}
 
-
-// ----------------------------------------------------------------------
-void createPayloads(string dirname, string payloaddir, string gt) {
-  cout << "createPayloads with dirname = " << dirname << " and payloaddir = " << payloaddir << endl;
-  // -- read in all files in dirname
-  vector<string> files = getFilesInDirectory(dirname);
-  for (auto file : files) {
-    cout << "file = " << file << endl;
-    int runNumber = stoi(file.substr(file.find("fibre-asics-") + 12, file.find(".csv") - file.find("fibre-asics-") - 11));
-    string hash = string("tag_fibrequality_") + gt + string("_iov_") + to_string(runNumber);
-    calFibreQuality *cfq = new calFibreQuality();
-    cfq->readCSV(file);
-    string blob = cfq->makeBLOB();
-    string schema = cfq->getSchema();
-    string comment = "fibre quality as of 2025/12/10";
-    cout << "XXXXXXXXX createPayload with hash = " << hash << " comment = " << comment << " schema = " << schema << endl;
-    createPayload(hash, cfq, payloaddir, schema, comment);
+  calFibreQualityV2 *cfq = new calFibreQualityV2();
+  cfq->readJSON(filename);
+  if (cfq->getPayloadSize() == 0) {
+    cout << "fillQualityFibres> Error, no fibre constants in " << filename << endl;
     delete cfq;
+    return;
   }
-}
 
+  string hash = string("tag_fibrequalityv2_") + gt + string("_iov_") + to_string(runNumber);
+  string comment = "fibre quality V2 from " + filename;
+  cout << "XXXXXXXXX createPayload with hash = " << hash
+       << " comment = " << comment
+       << " schema = " << cfq->getSchema()
+       << " size = " << cfq->getPayloadSize() << endl;
+  createPayload(hash, cfq, payloaddir, cfq->getSchema(), comment);
+  delete cfq;
+}
 
 // ----------------------------------------------------------------------
 int main(int argc, char *argv[]) {
-  cout << "tileFillQuality" << endl;
-  // -- command line arguments
-  int verbose(0), mode(1);
-  string dirname("./"), filename(""), payloaddir(""), gt("datav6.3=2025V0");
+  string dirname(""), filename(""), payloaddir(""), gt("datav6.3=2025V0");
   for (int i = 0; i < argc; i++) {
-    if (!strcmp(argv[i], "-f"))      {filename = argv[++i];}
-    if (!strcmp(argv[i], "-d"))      {dirname = argv[++i];}
-    if (!strcmp(argv[i], "-g"))      {gt = argv[++i];}
-    if (!strcmp(argv[i], "-p"))      {payloaddir = argv[++i];}
-    if (!strcmp(argv[i], "-v"))      {verbose = atoi(argv[++i]);}
+    if (!strcmp(argv[i], "-f")) {filename = argv[++i];}
+    if (!strcmp(argv[i], "-d")) {dirname = argv[++i];}
+    if (!strcmp(argv[i], "-g")) {gt = argv[++i];}
+    if (!strcmp(argv[i], "-p")) {payloaddir = argv[++i];}
   }
 
-  // -- first step
+  if (payloaddir == "") {
+    cout << "Usage: fillQualityFibres -f detector_status_runRUN.json -p payloads [-g GT]" << endl;
+    cout << "   or: fillQualityFibres -d json -p payloads [-g GT]" << endl;
+    return 0;
+  }
+
   if (filename != "") {
-    // -- parse the JSON file into CSV files per run
-    parseFibreJSON(filename, dirname);
+    createPayloadFromJSON(filename, payloaddir, gt);
     return 0;
   }
 
-  // -- second step
-  if (payloaddir != "") {
-    // -- create payloads for each run
-    createPayloads(dirname, payloaddir, gt);
+  if (dirname != "") {
+    vector<string> files = getStatusFiles(dirname);
+    for (const auto& file : files) {
+      createPayloadFromJSON(file, payloaddir, gt);
+    }
     return 0;
   }
 
+  cout << "Usage: fillQualityFibres -f detector_status_runRUN.json -p payloads [-g GT]" << endl;
   return 0;
 }
-
-

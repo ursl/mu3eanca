@@ -50,6 +50,9 @@ public:
 
   void writeCSV(std::string filename);
   void readCSV(std::string filename);
+  // detector_status_runXX.json, or a file written by writeJSON.
+  void writeJSON(std::string filename);
+  void readJSON(std::string filename);
 
   void        resetIterator() {fMapConstantsIt = fMapConstants.begin();}
   bool        getNextID(uint32_t &ID);
@@ -75,6 +78,7 @@ private:
     int n_masked_ch; 
     double mean_offset;
     double set_pe;
+    int masked;
   };
 
   std::map<uint32_t, constants> fMapConstants;

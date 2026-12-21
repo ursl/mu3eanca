@@ -1693,7 +1693,11 @@ void cdbPayloadWriter::writeFibreQualityV2IdealInput(string filename, std::strin
 void cdbPayloadWriter::writeFibreQualityV2Payloads(string payloaddir, string gt, string filename, string annotation, int iov) {
   cout << "   ->cdbInitGT> writing local template fibrequalityv2 payloads" << endl;
   calFibreQualityV2 *cfq = new calFibreQualityV2();
-  cfq->readCSV(filename);
+  if (string::npos != filename.find(".json")) {
+    cfq->readJSON(filename);
+  } else {
+    cfq->readCSV(filename);
+  }
   string spl = cfq->makeBLOB();
   string hash = "tag_fibrequalityv2_" + gt + "_iov_" + to_string(iov);
   payload pl;
