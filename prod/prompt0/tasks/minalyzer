@@ -82,8 +82,9 @@ my $rc = SlurmBatch::run($ctx, {
         for my $job (@{ $m->{jobs} }) {
             push @in, "$m->{storage}/root_output_files_$job/dqm_histos_$m->{srun}.root";
         }
-        # merlin7 login nodes are not meant to hadd; the merge is a batch job.
-        if (($c->{platform} // "") eq "merlin7") {
+        # merlin6 and merlin7 login nodes submit the merge as a batch job.
+        my $plat = $c->{platform} // "";
+        if ($plat eq "merlin6" || $plat eq "merlin7") {
             SlurmBatch::hadd_batch($c, $name, $merged, $m->{rundir}, @in) or exit 2;
         } else {
             SlurmBatch::hadd($c, $name, $merged, @in) or exit 2;
