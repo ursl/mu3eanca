@@ -96,7 +96,7 @@ int main(int argc, const char* argv[]) {
                "mppcalignment_", 
                "pixelalignment_", "pixelqualitylmv2_ideal", "pixelefficiency_ideal", "pixeltimecalibration_ideal", 
                "tilealignment_", "tilequality_ideal", "tiletimecalibration_ideal"},
-      .comment = "Baseline for BVR 2027. No deficiencies, all 100% efficient",
+      .comment = "Baseline for perfect v9. No deficiencies, all 100% efficient",
       .tagComments = {
         {"cablingmap_ideal", "Ideal cabling map"},
         {"detsetupv1_ideal", "Ideal with magnet turned on."},
@@ -111,23 +111,30 @@ int main(int argc, const char* argv[]) {
     }},
     {"datav9.0=2026V0", {
       .gt = "datav9.0=2026V0",
-      .tags = {"cablingmap_", "detsetupv1_", "eventstuffv3_datav7.1=2026V0", 
+      .tags = {"cablingmap_", "detsetupv1_", "eventstuffv3_", 
                "fibrealignment_", "fibrequalityv2_", 
                "mppcalignment_",    
                "pixelalignment_", "pixelqualitylmv2_", "pixelefficiency_", "pixeltimecalibration_", 
                "tilealignment_", "tilequality_", "tiletimecalibration_"},
-      .comment = "Baseline for BVR 2027, with swapped sensor IDs. DF alignment retro-swapped. Back to MC ideal geometry for start. pixelQualityLMV2, cablingMap, and eventstuffv3",
+      .comment = "Baseline for BVR 2027, with swapped sensor IDs. DF alignment retro-swapped. Back to MC ideal geometry for start. pixelQualityLMV2, cablingMap, eventstuffv3, fibreQualityV2",
       .tagComments = {
         {"cablingmap_", "Sensor cabling map for 2026 detector with swapped sensor IDs"},
-        {"detsetupv1_", "Ideal with magnet turned on."},
-        {"pixelalignment_", "Sensor geometries swapped back to original position (global chipIDs swapped instead) with alignment_test2026_v8_swapped_back.root"}
+        {"detsetupv1_", "Ideal with magnet field +1T"},
+        {"eventstuffv3_", "includes NZ's corrected TS ranges"},
+        {"fibrequalityv2_", "based on DQM detector_status"},      
+        {"pixelalignment_", "Sensor geometries swapped back to original position (global chipIDs swapped instead) with alignment_test2026_v8_swapped_back.root"},
+        {"pixelqualitylmv2_", "Corrected swapped chipIDs, includes tot- and toa-grade"},
+        {"pixelefficiency_", "Placeholder"},
+        {"pixeltimecalibration_", "Placeholder"},
+        {"tilequality_", "based on DQM tile_status"},
+        {"tiletimecalibration_", "Placeholder"},
       },
       .rootfile = string(LOCALDIR) + "/ascii/mcidealv8.0-sim-beam.root",
       .inputFiles = {{"detsetupv1", string(LOCALDIR) + "/ascii/detector-detsetupv1-v9.0-MagnetOn.json"}}
     }}, 
     {"mcrealisticv9.0=2026V0", {
       .gt = "mcrealisticv9=2026V0",
-      .tags = {"cablingmap_ideal", "detsetupv1_", "eventstuffv3_datav7.1=2026V0", 
+      .tags = {"cablingmap_ideal", "detsetupv1_", "eventstuffv3_datav9.0=2026V0", 
                "fibrealignment_", "fibrequalityv2_datav9.0=2026V0", 
                "mppcalignment_", 
                "pixelalignment_", "pixelefficiency_datav9.0=2026V0", "pixelqualitylmv2_datav9.0=2026V0", "pixeltimecalibration_", 
@@ -135,7 +142,16 @@ int main(int argc, const char* argv[]) {
                },
       .comment = "Baseline for BVR 2027. pixelQualityLMV2 and eventstuffv3 (cablingMap not applied to MC)",
       .tagComments = {
-        {"cablingmap_ideal", "Sensor cabling map for MC (no cable swaps)"}
+        {"cablingmap_ideal", "Sensor cabling map for MC (no cable swaps in MC!)"},
+        {"detsetupv1_", "Ideal with magnet field +1T"},
+        {"eventstuffv3_datav9.0=2026V0", "includes NZ's corrected TS ranges (but not really useful in MC!)"},
+        {"fibrequalityv2_datav9.0=2026V0", "based on DQM detector_status."},
+        {"pixelalignment_", "Ideal geometry (edb93c3, in the absence of misaligned geometry)"},
+        {"pixelefficiency_datav9.0=2026V0", "Placeholder"},
+        {"pixelqualitylmv2_datav9.0=2026V0", "Corrected swapped chipIDs, includes tot- and toa-grade"},
+        {"pixeltimecalibration_", "Placeholder"},
+        {"tilequality_datav9.0=2026V0", "based on DQM detector status"},
+        {"tiletimecalibration_", "Placeholder"},
       },
       .rootfile = string(LOCALDIR) + "/ascii/mcrealisticv8.0-sim-conf17.root",
       .inputFiles = {{"detsetupv1", string(LOCALDIR) + "/ascii/detector-detsetupv1-v9.0-MagnetOn.json"}}
