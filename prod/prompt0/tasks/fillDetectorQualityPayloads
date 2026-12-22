@@ -1,0 +1,110 @@
+#! /usr/bin/perl
+# fillDetectorQualityPayloads — tile, fibre, and pixel quality payloads
+# from the minalyzer_pdf detector_status JSON and the fillQualityPixels CSV.
+#
+#   mkQualityPayloadsWithDetectorStatusJSON \
+#       -s detector_status_runRUN.json \
+#       -c csv/pixelqualitylmv2-runRUN.csv \
+#       -p PAYLOADS -g GT
+#
+# -s is {minalyzer_pdf_rundir}/output/detector_status_runRUN.json
+# (minalyzer_pdf). -c is the CSV written by fillQualityPixels in run2026.
+# -g is cdb_pixelqualitylmv2_tag when set, otherwise cdb_GT. -p is
+# cdb_payload_dir. The binary writes tilequality_, fibrequalityv2_, and
+# pixelqualitylmv2_ payloads; the pixel payload adds totGrade/toAGrade
+# from Detector.Pixel.
+#
+# Login node, cwd = run2026.
+use strict;
+use warnings;
+use Cwd qw(getcwd);
+use File::Path qw(make_path);
+use FindBin;
+use lib "$FindBin::Bin/..";
+use TaskLib;
+
+my ($run, $ctxfile) = TaskLib::args(@ARGV);
+my $ctx = TaskLib::load($ctxfile);
+my $name = "fillDetectorQualityPayloads";
+
+my $anca = $ctx->{mu3eanca} // "";
+my $rundir = TaskLib::resolve_path(
+    $ctx,
+    $ctx->{fill_detector_quality_payloads_rundir}
+        // $ctx->{fill_quality_pixels_rundir}
+        // "{mu3eanca}/run2026",
+    $anca,
+);
+my $rel = $ctx->{fill_detector_quality_payloads_bin}
+    // "bin/mkQualityPayloadsWithDetectorStatusJSON";
+my $exe = TaskLib::resolve_path($ctx, $rel, $rundir);
+
+my $pdfdir = TaskLib::resolve_path(
+    $ctx,
+    $ctx->{minalyzer_pdf_rundir} // "{dqm_pdf}/summary_pdf",
+    "",
+);
+my $status = $ctx->{fill_detector_quality_payloads_status} // "";
+if ($status ne "") {
+    $status = TaskLib::resolve_path($ctx, $status, $pdfdir);
+} else {
+    $status = "$pdfdir/output/detector_status_run$run.json";
+}
+
+my $csv = "$rundir/csv/pixelqualitylmv2-run$run.csv";
+
+my $gt = $ctx->{cdb_pixelqualitylmv2_tag} // "";
+$gt = $ctx->{cdb_GT} // "" if $gt eq "";
+
+my $payloaddir = TaskLib::expand_ctx($ctx, $ctx->{cdb_payload_dir} // "");
+$payloaddir =~ s{/$}{};
+
+my @cmd = ($exe);
+push @cmd, "-s", $status     if $status ne "";
+push @cmd, "-c", $csv        if $csv ne "";
+push @cmd, "-p", $payloaddir if $payloaddir ne "";
+push @cmd, "-g", $gt         if $gt ne "";
+
+if ($ctx->{dry_run}) {
+    TaskLib::task_log($ctx, $name, "would: (cd $rundir && @cmd)");
+    exit 0;
+}
+
+if ($rundir eq "" || !-d $rundir) {
+    TaskLib::task_log($ctx, $name, "rundir missing: $rundir");
+    exit 2;
+}
+if (!-x $exe && !-f $exe) {
+    TaskLib::task_log($ctx, $name, "mkQualityPayloadsWithDetectorStatusJSON not found: $exe");
+    exit 2;
+}
+if ($status eq "" || !-f $status) {
+    TaskLib::task_log($ctx, $name, "detector status missing: $status");
+    exit 2;
+}
+if ($csv eq "" || !-f $csv) {
+    TaskLib::task_log($ctx, $name, "pixel CSV missing: $csv");
+    exit 2;
+}
+if ($gt eq "") {
+    TaskLib::task_log($ctx, $name, "cdb_pixelqualitylmv2_tag and cdb_GT unset");
+    exit 2;
+}
+if ($payloaddir eq "") {
+    TaskLib::task_log($ctx, $name, "cdb_payload_dir unset");
+    exit 2;
+}
+
+make_path("$rundir/csv");
+make_path($payloaddir);
+
+my $cwd = getcwd();
+chdir($rundir) or die "fillDetectorQualityPayloads: cannot chdir $rundir: $!\n";
+
+TaskLib::task_log($ctx, $name, "cwd=$rundir");
+TaskLib::task_log($ctx, $name, "@cmd");
+my $rc = system(@cmd);
+
+chdir($cwd) or die "fillDetectorQualityPayloads: cannot chdir back to $cwd: $!\n";
+
+exit(($rc == 0) ? 0 : 2);

@@ -3,7 +3,7 @@
 #
 # The list is a pipeline alias or a comma-separated task list, for example
 #   batch_pipeline: postdqm
-#   pipeline_alias: postdqm=minalyzer_pdf,fillQualityPixels,cdb_pixelqualitylmv2
+#   pipeline_alias: postdqm=minalyzer_pdf,fillQualityPixels,fillDetectorQualityPayloads,cdb_pixelqualitylmv2
 #
 # The login node submits the job and waits. The job re-invokes ./prompt
 # with -P set to that list, so the tasks run in order on the compute node.

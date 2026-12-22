@@ -145,6 +145,7 @@ pipeline_alias: test=midasmeta
 | `minalyzer_pdf` | Login-node `Minalyzer_pdf` plots; upload the PDF to the RDB (`description=dqm`) | live |
 | `batch_pipeline` | One SLURM job runs the `batch_pipeline` task list for this run; the login node submits and waits | live |
 | `fillQualityPixels` | Login-node pixel quality LM from the merged ROOT (`run2025/analysis`) | live |
+| `fillDetectorQualityPayloads` | Login-node tile, fibre, and pixel payloads from `detector_status_runRUN.json` and the fillQualityPixels CSV (`run2026`) | live |
 | `cdb_pixelqualitylm` | IOV insert and CDB upload of the pixelqualitylm payload written by `fillQualityPixels` | live |
 | `mu3esort` | SLURM mu3eSort (`njobs => 1`, no event splitting); output `run{srun}-sorted.root` under `sort/{workdir}/{block}/` | live |
 | `mu3ecor26` | SLURM `mu3eCor26` (`njobs => 1`, no event splitting) on `run{srun}-sorted.root`; uploads `results/results-<run>/results-<run>.pdf` (`description=cor26`) | live |

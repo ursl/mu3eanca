@@ -411,6 +411,14 @@ sub prompt_status {
     my $fqexe = ($fqrel =~ m{^/}) ? $fqrel : (($fqdir ne "") ? "$fqdir/$fqrel" : $fqrel);
     print("  fillQualityPixels: ", ((-x $fqexe || -f $fqexe) ? "yes" : "no"), "  $fqexe\n")
         if $fqexe ne "";
+    my $fdrel = _strip($cfg->{fill_detector_quality_payloads_bin} //
+        "bin/mkQualityPayloadsWithDetectorStatusJSON");
+    my $fddir = _strip($cfg->{fill_detector_quality_payloads_rundir} //
+        $cfg->{fill_quality_pixels_rundir} // "{mu3eanca}/run2026");
+    $fddir =~ s/\{mu3eanca\}/$anca0/g if $anca0 ne "";
+    my $fdexe = ($fdrel =~ m{^/}) ? $fdrel : (($fddir ne "") ? "$fddir/$fdrel" : $fdrel);
+    print("  fillDetectorQualityPayloads: ", ((-x $fdexe || -f $fdexe) ? "yes" : "no"), "  $fdexe\n")
+        if $fdexe ne "";
     print("  alignment ROOT:    $align (", (-f $align ? "present" : "missing"), ")\n");
     print("  githashes:         ",
         (-f "$ctx->{root}/githashes" ? "present" : "missing"), "\n");
