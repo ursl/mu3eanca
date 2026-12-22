@@ -76,6 +76,7 @@ OTHERLIBS     = $(UTIL)/lib/libAnaUtil.so $(CDB)/lib/libCDB.so $(LIBCURL)
 
 # -- Files
 BINARIES = fillDataInformation fillQualityPixels fillQualityFibres fillQualityTiles \
+           mkQualityPayloadsWithDetectorStatusJSON \
            lookAtSortFile anaSortFile lookAtFrameRatesVsRuns anaSortFileCombine \
            fillLinkErrorRates \
            anaTiming odbJSONParser
