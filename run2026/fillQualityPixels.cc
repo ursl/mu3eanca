@@ -299,16 +299,22 @@ int main(int argc, char* argv[]) {
   runRecord rr = pDC->getRunRecord(run);
   rr.print();
   string runclass = rr.fBORRunClass;
-  int qVertex = rr.fvDQ[rr.fDataQualityIdx].vertex;
-  cout << "run = " << run << " runclass = " << runclass << " qVertex = " << qVertex << endl;
-  if (runclass.find("Cosmic") != string::npos) {
+  cout << "runclass = " << runclass << endl;
+  if (rr.fEORComments.find("not found") != string::npos) {
+    cout << "XXXXXXXXX runcomment not found" << endl;
     gIsBeam = false;
-  }
-  if (runclass.find("Calibration") != string::npos) {
-    gIsBeam = false;
-  }
-  if (runclass.find("Test") != string::npos) {
-    gIsBeam = false;
+  } else {
+    int qVertex = rr.fvDQ[rr.fDataQualityIdx].vertex;
+    cout << "run = " << run << " runclass = " << runclass << " qVertex = " << qVertex << endl;
+    if (runclass.find("Cosmic") != string::npos) {
+      gIsBeam = false;
+    }
+    if (runclass.find("Calibration") != string::npos) {
+      gIsBeam = false;
+    }
+    if (runclass.find("Test") != string::npos) {
+      gIsBeam = false;
+    }
   }
   cout << "gIsBeam = " << gIsBeam << endl;
 
