@@ -786,8 +786,7 @@ string calPixelQualityLMV2::printBLOBString(std::string sblob, int verbosity) {
     if (hasGrades) {
       unsigned int toTGrade = blob2UnsignedInt(getData(ibuffer));
       unsigned int toAGrade = blob2UnsignedInt(getData(ibuffer));
-      ss << " toTGrade: " << toTGrade << ", toAGrade: " << toAGrade;
-      ss << endl;
+      ss << "     toTGrade: " << toTGrade << ", toAGrade: " << toAGrade << endl;
     }
   }
   return ss.str();
