@@ -87,6 +87,7 @@ int main(int argc, const char* argv[]) {
   map<string, structGT> iniStructGT = {
     // -- v9.0
     //    + pixelQualityLMV2
+    //    + fibreQualityV2
     //    + cabling swap active, hence aligned geometry back to "proper" places as described by global chipID
     {"mcidealv9.0V0", {
       .gt = "mcidealv9.0V0",
