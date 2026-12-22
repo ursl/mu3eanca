@@ -2,11 +2,15 @@
 #include <fstream>
 #include <sstream>
 #include <cstdlib>
+#include <cstdio>
 #include <string.h>
 
 #include "calTileQuality.hh"
 #include "calFibreQualityV2.hh"
 #include "calPixelQualityLMV2.hh"
+
+#include <nlohmann/json.hpp>
+using json = nlohmann::ordered_json;
 
 using namespace std;
 
@@ -45,6 +49,50 @@ int runFromStatusFilename(const string& filename) {
 }
 
 // ----------------------------------------------------------------------
+// Copy detector_status JSON to tmp-detector_status_runRUN.json and drop
+// Detector.Tile entries with id 0..4095. The original -s file is unchanged.
+string writeFilteredStatusFile(const string& statusfile, int runNumber) {
+  ifstream INS(statusfile);
+  if (!INS.is_open()) {
+    cout << "mkQualityPayloadsWithDetectorStatusJSON> Error, cannot open " << statusfile << endl;
+    return "";
+  }
+  json j;
+  INS >> j;
+  INS.close();
+
+  if (!(j.contains("Detector") && j["Detector"].contains("Tile") && j["Detector"]["Tile"].is_array())) {
+    cout << "mkQualityPayloadsWithDetectorStatusJSON> Error, no Detector.Tile array in " << statusfile << endl;
+    return "";
+  }
+
+  json kept = json::array();
+  int nRemoved(0);
+  for (const auto& tile : j["Detector"]["Tile"]) {
+    uint32_t id = tile.at("id").get<uint32_t>();
+    if (id < 4096) {
+      ++nRemoved;
+      continue;
+    }
+    kept.push_back(tile);
+  }
+  j["Detector"]["Tile"] = kept;
+
+  string tmpfile = string("tmp-detector_status_run") + to_string(runNumber) + ".json";
+  ofstream OUT(tmpfile);
+  if (!OUT.is_open()) {
+    cout << "mkQualityPayloadsWithDetectorStatusJSON> Error, cannot write " << tmpfile << endl;
+    return "";
+  }
+  OUT << j.dump() << endl;
+  OUT.close();
+  cout << "mkQualityPayloadsWithDetectorStatusJSON> wrote " << tmpfile
+       << " after removing " << nRemoved << " tiles with id < 4096, kept "
+       << kept.size() << endl;
+  return tmpfile;
+}
+
+// ----------------------------------------------------------------------
 int main(int argc, char *argv[]) {
   string statusfile(""), csvfile(""), payloaddir("./payloads"), gt("datav9.0=2026V0");
   string jsondir("");
@@ -78,12 +126,16 @@ int main(int argc, char *argv[]) {
     cout << "CDB = " << jsondir << endl;
   }
 
+  string tmpstatus = writeFilteredStatusFile(statusfile, runNumber);
+  if (tmpstatus == "") return 1;
+
   // -- tile quality from Detector.Tile
   calTileQuality *ctq = new calTileQuality();
-  ctq->readJSON(statusfile);
+  ctq->readJSON(tmpstatus);
   if (ctq->getPayloadSize() == 0) {
-    cout << "mkQualityPayloadsWithDetectorStatusJSON> Error, no tile constants in " << statusfile << endl;
+    cout << "mkQualityPayloadsWithDetectorStatusJSON> Error, no tile constants in " << tmpstatus << endl;
     delete ctq;
+    remove(tmpstatus.c_str());
     return 1;
   }
   string tileHash = string("tag_tilequality_") + gt + string("_iov_") + to_string(runNumber);
@@ -92,10 +144,11 @@ int main(int argc, char *argv[]) {
 
   // -- fibre quality from Detector.Fibre
   calFibreQualityV2 *cfq = new calFibreQualityV2();
-  cfq->readJSON(statusfile);
+  cfq->readJSON(tmpstatus);
   if (cfq->getPayloadSize() == 0) {
-    cout << "mkQualityPayloadsWithDetectorStatusJSON> Error, no fibre constants in " << statusfile << endl;
+    cout << "mkQualityPayloadsWithDetectorStatusJSON> Error, no fibre constants in " << tmpstatus << endl;
     delete cfq;
+    remove(tmpstatus.c_str());
     return 1;
   }
   string fibreHash = string("tag_fibrequalityv2_") + gt + string("_iov_") + to_string(runNumber);
@@ -108,14 +161,17 @@ int main(int argc, char *argv[]) {
   if (cpq->getPayloadSize() == 0) {
     cout << "mkQualityPayloadsWithDetectorStatusJSON> Error, no pixel constants in " << csvfile << endl;
     delete cpq;
+    remove(tmpstatus.c_str());
     return 1;
   }
-  cpq->applyDetectorStatusJSON(statusfile);
+  cpq->applyDetectorStatusJSON(tmpstatus);
   string pixelHash = string("tag_pixelqualitylmv2_") + gt + string("_iov_") + to_string(runNumber);
   string pixelComment = "pixel quality V2 from " + csvfile + " with totGrade/toAGrade from " + statusfile
                         + ". " + calPixelQualityLMV2::getStatusDocumentation();
   createPayload(pixelHash, cpq, payloaddir, cpq->getSchema(), pixelComment);
   delete cpq;
 
+  remove(tmpstatus.c_str());
+  cout << "mkQualityPayloadsWithDetectorStatusJSON> removed " << tmpstatus << endl;
   return 0;
 }
