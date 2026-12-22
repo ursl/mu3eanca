@@ -143,7 +143,7 @@ int main(int argc, const char* argv[]) {
                "mppcalignment_",    
                "pixelalignment_", "pixelqualitylmv2_", "pixelefficiency_", "pixeltimecalibration_", 
                "tilealignment_", "tilequality_", "tiletimecalibration_"},
-      .comment = "Baseline for BVR 2027, with correctedswapped sensor IDs. DF alignment retro-swapped. Back to MC ideal geometry for start. pixelQualityLMV2, cablingMap, eventstuffv3, fibreQualityV2",
+      .comment = "Baseline for BVR 2027, with corrected swapped sensor IDs. DF alignment (retro-swapped). Back to MC ideal geometry for start. pixelQualityLMV2, cablingMap, eventstuffv3, fibreQualityV2",
       .tagComments = {
         {"cablingmap_", "Sensor cabling map for 2026 detector with swapped sensor IDs (swap active from run 9411 onwards)"},
         {"detsetupv1_", "Ideal with magnet field +1T"},
