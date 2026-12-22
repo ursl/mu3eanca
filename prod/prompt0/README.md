@@ -36,8 +36,8 @@ Production area:
   minalyzer/
   mutrig-offline-calibration/
   slurm/{prompt_workdir}.tar.gz
-  slurm/jobs/{mlzr,trirec,sort,cor26,mmeta,anacomba,vertex}/
-  slurm/storage1/{mlzr,trirec,sort,cor26,mmeta,anacomba,vertex}/
+  slurm/jobs/{mlzr,trirec,sort,cor26,mmeta,anacomba,vertex,postdqm}/
+  slurm/storage1/{mlzr,trirec,sort,cor26,mmeta,anacomba,vertex,postdqm}/
   githashes
   payloads/          # cdb_payload_dir, when set in the version cfg
 ```
@@ -143,7 +143,7 @@ pipeline_alias: test=midasmeta
 | `minalyzer` | SLURM minalyzer over the raw file; hadd to `dqm_histos_XXXXX.root` | live |
 | `rdb_getRunRecord` | `syncJSON --rdb` for this run into `cdb_json` (`-a -f RUN -l RUN`) | live |
 | `minalyzer_pdf` | Login-node `Minalyzer_pdf` plots; upload the PDF to the RDB (`description=dqm`) | live |
-| `batch_pipeline` | One SLURM job runs the `batch_pipeline` task list for this run; the login node submits and waits | live |
+| `batch_pipeline` | One SLURM job runs the `batch_pipeline` task list for this run; the login node submits and waits. Script and SLURM log/err are in `slurm/jobs/postdqm/RUN/` | live |
 | `fillQualityPixels` | Login-node pixel quality LM from the merged ROOT (`run2025/analysis`) | live |
 | `fillDetectorQualityPayloads` | Login-node tile, fibre, and pixel payloads from `detector_status_runRUN.json` and the fillQualityPixels CSV (`run2026`) | live |
 | `cdb_pixelqualitylm` | IOV insert and CDB upload of the pixelqualitylm payload written by `fillQualityPixels` | live |

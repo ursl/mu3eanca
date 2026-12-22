@@ -8,8 +8,12 @@
 # The login node submits the job and waits. The job re-invokes ./prompt
 # with -P set to that list, so the tasks run in order on the compute node.
 # ./prompt -P batch_pipeline pool100 RUN keeps 100 of these jobs in flight.
+# The csh script and the SLURM log/err live in
+# {root}/slurm/jobs/postdqm/RUN/, next to mlzr, sort, and the other stages.
 #
 # irun, or a host without sbatch, runs the same list on this node.
+# The batch script is csh -f and does not read ~/.tcshrc. It puts /bin
+# and /usr/bin on PATH so pdflatex ( /bin/pdflatex on merlin ) is found.
 use strict;
 use warnings;
 use Cwd qw(getcwd);
@@ -49,12 +53,16 @@ if ($prompt_dir eq "" || !-x "$prompt_dir/prompt") {
     exit 2;
 }
 
+my $root = $ctx->{root} // "";
+my $jobdir = ($root ne "") ? "$root/slurm/jobs/postdqm/$run" : "";
+
 my $local = $ctx->{interactive} || !-x "/usr/bin/sbatch";
 if ($ctx->{dry_run}) {
     if ($local) {
         TaskLib::task_log($ctx, $name, "would: (cd $prompt_dir && @inner)");
     } else {
         TaskLib::task_log($ctx, $name, "would: sbatch one job for @inner");
+        TaskLib::task_log($ctx, $name, "would: slurm dir $jobdir");
     }
     exit 0;
 }
@@ -69,12 +77,13 @@ if ($local) {
     exit(($rc == 0) ? 0 : 2);
 }
 
-my $logdir = $ctx->{log_dir} // "";
-if ($logdir eq "") {
-    TaskLib::task_log($ctx, $name, "log_dir unset");
+if ($root eq "") {
+    TaskLib::task_log($ctx, $name, "root unset");
     exit 2;
 }
-make_path($logdir);
+my $dirs = SlurmBatch::prepare_dirs($ctx, "postdqm", $run);
+my $logdir = $dirs->{rundir};
+TaskLib::task_log($ctx, $name, "slurm dir $logdir");
 
 my $script = "$logdir/batch_pipeline.csh";
 my $log = "$logdir/batch_pipeline.slurm.log";
@@ -132,6 +141,13 @@ sub _write_csh {
     my ($script, $dir, $argv) = @_;
     open my $fh, ">", $script or die "batch_pipeline: cannot write $script: $!\n";
     print $fh "#! /bin/csh -f\n";
+    print $fh "if ( \$?PATH ) then\n";
+    print $fh "    setenv PATH \"/bin:/usr/bin:\$PATH\"\n";
+    print $fh "else\n";
+    print $fh "    setenv PATH \"/bin:/usr/bin\"\n";
+    print $fh "endif\n";
+    print $fh "echo \"PATH=\$PATH\"\n";
+    print $fh "which pdflatex\n";
     print $fh "cd ", _csh_quote($dir), "\n";
     print $fh "if ( \$status != 0 ) then\n";
     print $fh "    echo \"batch_rc=2\"\n";

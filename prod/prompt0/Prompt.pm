@@ -189,7 +189,7 @@ sub prompt_context {
         minalyzer_n_events => 0 + (_strip($cfg->{minalyzer_n_events} // "2000")),
         minalyzer_prescale => 0 + (_strip($cfg->{minalyzer_prescale} // "1")),
         min_events     => 0 + (_strip($cfg->{min_events} // "10000")),
-        slurm_stages   => [ _cfg_list($cfg, "slurm_stages", qw(mlzr trirec sort cor26 mmeta anacomba vertex)) ],
+        slurm_stages   => [ _cfg_list($cfg, "slurm_stages", qw(mlzr trirec sort cor26 mmeta anacomba vertex postdqm)) ],
         tar_packages   => [ _tar_packages($cfg) ],
         data_products  => [qw(mlzr trirec sort anacomba vertex)],
         dry_run        => $opts{dry_run} // 0,
