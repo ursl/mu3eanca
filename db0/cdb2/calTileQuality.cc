@@ -161,7 +161,9 @@ void calTileQuality::writeJSON(string filename) {
       {"tileID", tileID},
       {"Good", (quality == calTileQuality::Good) ? 1 : 0},
       {"Dead", (quality == calTileQuality::Dead) ? 1 : 0},
-      {"Noisy", (quality == calTileQuality::Noisy) ? 1 : 0}
+      {"Noisy", (quality == calTileQuality::Noisy) ? 1 : 0},
+      {"Masked", (quality == calTileQuality::Masked) ? 1 : 0},
+      {"Desync", (quality == calTileQuality::Desync) ? 1 : 0}
     };
   }
   OUT << j.dump(2);
@@ -174,6 +176,18 @@ void calTileQuality::readJSON(string filename) {
   ifstream INS(filename);
   j = json::parse(INS);
   fMapConstants.clear();
+  // detector_status_runXX.json: Detector.Tile[{id, quality}, ...]
+  if (j.contains("Detector") && j["Detector"].contains("Tile") && j["Detector"]["Tile"].is_array()) {
+    for (const auto& tile : j["Detector"]["Tile"]) {
+      constants a;
+      a.id = tile.at("id").get<uint32_t>();
+      a.quality = tile.at("quality").get<int>();
+      fMapConstants.insert(make_pair(a.id, a));
+    }
+    cout << "calTileQuality::readJSON> read " << fMapConstants.size() << " tiles" << endl;
+    fMapConstantsIt = fMapConstants.begin();
+    return;
+  }
   for (auto& [key, value] : j.items()) {
     constants a;
     // -- check if value is an object (new format) or a number (old format)
@@ -183,21 +197,31 @@ void calTileQuality::readJSON(string filename) {
       int iGood = value["Good"];
       int iDead = value["Dead"];
       int iNoisy = value["Noisy"];
+      int iMasked = value["Masked"];
+      int iDesync = value["Desync"];
       if (1 == iGood) {
         a.quality = Status::Good;
       } else if (1 == iNoisy) {
         a.quality = Status::Noisy;
       } else if (1 == iDead) {
         a.quality = Status::Dead;
+      } else if (1 == iMasked) {
+        a.quality = Status::Masked;
+      } else if (1 == iDesync) {
+        a.quality = Status::Desync;
       } else {
-        a.quality = Status::Unset;
+        a.quality = Status::ChannelNotFound;
       }
       int cntFlags(0); 
       if (0 != iGood) ++cntFlags;  
       if (0 != iNoisy) ++cntFlags;  
       if (0 != iDead) ++cntFlags;  
+      if (0 != iMasked) ++cntFlags;  
+      if (0 != iDesync) ++cntFlags;  
       if (cntFlags > 1) {
-        a.quality = Status::DeclaredBad;
+        a.quality = Status::ChannelNotFound;
+      } else {
+        a.quality = static_cast<Status>(value.get<int>());
       }
     } else if (value.is_number()) {
       if (key == "Run_number") {

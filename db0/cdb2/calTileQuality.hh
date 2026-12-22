@@ -12,14 +12,14 @@
 // ----------------------------------------------------------------------
 class calTileQuality : public calAbs {
 public:
+  // quality: int (0 good, 1 noisy, 2 dead, 3 masked, 4 desynced)
   enum Status {
     ChannelNotFound = -1,
     Good = 0,
     Noisy = 1,
     Dead = 2,
-    Unset = 3,
-    DeclaredBad = 4,
-    Masked = 9
+    Masked = 3,
+    Desync = 4
   };
 
   calTileQuality() = default;
@@ -79,14 +79,11 @@ inline std::ostream& operator<<(std::ostream& os, calTileQuality::Status status)
     case calTileQuality::Dead:
       os << "Dead";
       break;
-    case calTileQuality::Unset:
-      os << "Unset";
-      break;
-    case calTileQuality::DeclaredBad:
-      os << "DeclaredBad";
-      break;
     case calTileQuality::Masked:
       os << "Masked";
+      break;
+    case calTileQuality::Desync:
+      os << "Desync";
       break;
     default:
       os << "Unknown(" << static_cast<int>(status) << ")";
