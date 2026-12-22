@@ -12,14 +12,13 @@
 // ----------------------------------------------------------------------
 class calFibreQuality : public calAbs {
 public:
+  // 0 - good, 1 - noisy, 2 - dead
   enum Status {
     ChannelNotFound = -1,
     Good = 0,
     Noisy = 1,
     Dead = 2,
-    Unlocked = 3,
-    HasNoData = 4,
-    Unset = 5
+    Masked = 3
   };
 
   calFibreQuality() = default;
@@ -87,11 +86,8 @@ inline std::ostream& operator<<(std::ostream& os, calFibreQuality::Status status
     case calFibreQuality::Dead:
       os << "Dead";
       break;
-      case calFibreQuality::Unlocked:
-      os << "Unlocked";
-      break;
-    case calFibreQuality::Unset:
-      os << "Unset";
+    case calFibreQuality::Masked:
+      os << "Masked";
       break;
     default:
       os << "Unknown(" << static_cast<int>(status) << ")";

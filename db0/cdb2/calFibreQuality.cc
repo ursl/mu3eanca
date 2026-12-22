@@ -61,7 +61,7 @@ calFibreQuality::Status calFibreQuality::getAsicStatus(uint32_t asicID) {
   } else if (!getAsicHasData(asicID)) {
     return Dead;
   }
-  return Unset;
+  return Masked;
 }
 
 // ----------------------------------------------------------------------
