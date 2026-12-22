@@ -3,6 +3,7 @@
 #include "cdbUtil.hh"
 
 #include <iostream>
+#include <fstream>
 #include <sstream>
 #include <cctype>
 #include <algorithm>
@@ -11,6 +12,12 @@
 
 using namespace std;
 using json = nlohmann::ordered_json;
+
+// Overview JSON may omit later flags. A missing or null key is 0.
+static int jsonFlagOrZero(const json& value, const char* key) {
+  if (!value.contains(key) || !value[key].is_number()) return 0;
+  return value[key].get<int>();
+}
 
 // ----------------------------------------------------------------------
 calTileQuality::calTileQuality(cdbAbs *db) : calAbs(db) {
@@ -192,13 +199,13 @@ void calTileQuality::readJSON(string filename) {
     constants a;
     // -- check if value is an object (new format) or a number (old format)
     if (value.is_object()) {
-      // -- new format: {"tileID": 1, "Good": 0, "Dead": 0, "Noisy": 0}
+      // -- new format: {"tileID": 1, "Good": 0, "Dead": 0, "Noisy": 0, "Masked": 0, "Desync": 0}
       a.id = value["tileID"];
-      int iGood = value["Good"];
-      int iDead = value["Dead"];
-      int iNoisy = value["Noisy"];
-      int iMasked = value["Masked"];
-      int iDesync = value["Desync"];
+      int iGood = jsonFlagOrZero(value, "Good");
+      int iDead = jsonFlagOrZero(value, "Dead");
+      int iNoisy = jsonFlagOrZero(value, "Noisy");
+      int iMasked = jsonFlagOrZero(value, "Masked");
+      int iDesync = jsonFlagOrZero(value, "Desync");
       if (1 == iGood) {
         a.quality = Status::Good;
       } else if (1 == iNoisy) {
@@ -220,8 +227,6 @@ void calTileQuality::readJSON(string filename) {
       if (0 != iDesync) ++cntFlags;  
       if (cntFlags > 1) {
         a.quality = Status::ChannelNotFound;
-      } else {
-        a.quality = static_cast<Status>(value.get<int>());
       }
     } else if (value.is_number()) {
       if (key == "Run_number") {

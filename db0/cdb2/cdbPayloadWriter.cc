@@ -1658,7 +1658,9 @@ void cdbPayloadWriter::writeTileQualityIdealInput(string filename, std::string m
     ONS << "    \"tileID\": " << id << "," << endl;
     ONS << "    \"Good\": 1," << endl;
     ONS << "    \"Dead\": 0," << endl;
-    ONS << "    \"Noisy\": 0" << endl;
+    ONS << "    \"Noisy\": 0," << endl;
+    ONS << "    \"Masked\": 0," << endl;
+    ONS << "    \"Desync\": 0" << endl;
     if (id != vTileIDs.back()) {
       ONS << "  }," << endl;
     } else {
@@ -1681,9 +1683,9 @@ void cdbPayloadWriter::writeFibreQualityV2IdealInput(string filename, std::strin
 
   ofstream ONS;
   ONS.open(filename);
-  // id, lock, hasData, quality, threshold, efficiency, n_masked_ch, mean_offset, set_pe
+  // id, lock, hasData, quality, threshold, efficiency, n_masked_ch, mean_offset, set_pe, masked
   for (auto &id : vFibreIDs) {
-    ONS << id << ", 1, 1, 1, 10., 1.0, 0, 0.0, 0.0" << endl;
+    ONS << id << ", 1, 1, 1, 10., 1.0, 0, 0.0, 0.0, 0" << endl;
   }
   ONS.close();
 }

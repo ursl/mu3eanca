@@ -31,6 +31,33 @@ using namespace std;
 void writeInitialTag(string jsondir, string gt, string initialTag, string comment = "");
 void insertIovTag(const std::string &jsondir, const std::string &tag, int insertRun /*-i*/, int removeRun /*-r*/, bool clear /*-c*/);
 
+// Schema string from a payload JSON file. Empty if the file or key is missing.
+static string payloadSchemaFromFile(const string& path) {
+  ifstream INS(path);
+  if (!INS.is_open()) return "";
+  string s;
+  getline(INS, s);
+  const string key = "\"schema\"";
+  size_t p = s.find(key);
+  if (p == string::npos) return "";
+  p = s.find(':', p + key.size());
+  if (p == string::npos) return "";
+  p = s.find('"', p);
+  if (p == string::npos) return "";
+  size_t q = s.find('"', p + 1);
+  if (q == string::npos) return "";
+  return s.substr(p + 1, q - p - 1);
+}
+
+// Borrowed fibrequalityv2_ payloads written before i_masked cannot be read.
+static bool fibreQualityV2PayloadNeedsRewrite(const string& payloaddir, const string& tag) {
+  string hash = "tag_" + tag + "_iov_1";
+  string path = pathJoin(payloaddir, payloadSubPathFromHash(hash));
+  if (!fileExists(path)) return true;
+  string schema = payloadSchemaFromFile(path);
+  return string::npos == schema.find("i_masked");
+}
+
 void exeV80(string jsondir, string /*ignore*/);
 void exeV81(string jsondir, string /*ignore*/);
 void exeV90(string jsondir, string gtstub);
@@ -116,12 +143,12 @@ int main(int argc, const char* argv[]) {
                "mppcalignment_",    
                "pixelalignment_", "pixelqualitylmv2_", "pixelefficiency_", "pixeltimecalibration_", 
                "tilealignment_", "tilequality_", "tiletimecalibration_"},
-      .comment = "Baseline for BVR 2027, with swapped sensor IDs. DF alignment retro-swapped. Back to MC ideal geometry for start. pixelQualityLMV2, cablingMap, eventstuffv3, fibreQualityV2",
+      .comment = "Baseline for BVR 2027, with correctedswapped sensor IDs. DF alignment retro-swapped. Back to MC ideal geometry for start. pixelQualityLMV2, cablingMap, eventstuffv3, fibreQualityV2",
       .tagComments = {
-        {"cablingmap_", "Sensor cabling map for 2026 detector with swapped sensor IDs"},
+        {"cablingmap_", "Sensor cabling map for 2026 detector with swapped sensor IDs (swap active from run 9411 onwards)"},
         {"detsetupv1_", "Ideal with magnet field +1T"},
         {"eventstuffv3_", "includes NZ's corrected TS ranges"},
-        {"fibrequalityv2_", "based on DQM detector_status"},      
+        {"fibrequalityv2_", "based on DQM detector_status w/ n_masked_ch, mean_offset, and set_pe"},      
         {"pixelalignment_", "Sensor geometries swapped back to original position (global chipIDs swapped instead) with alignment_test2026_v8_swapped_back.root"},
         {"pixelqualitylmv2_", "Corrected swapped chipIDs, includes tot- and toa-grade"},
         {"pixelefficiency_", "Placeholder"},
@@ -140,12 +167,12 @@ int main(int argc, const char* argv[]) {
                "pixelalignment_", "pixelefficiency_datav9.0=2026V0", "pixelqualitylmv2_datav9.0=2026V0", "pixeltimecalibration_", 
                "tilealignment_", "tilequality_datav9.0=2026V0",  "tiletimecalibration_", 
                },
-      .comment = "Baseline for BVR 2027. pixelQualityLMV2 and eventstuffv3 (cablingMap not applied to MC)",
+      .comment = "Baseline for BVR 2027. pixelQualityLMV2, fibreQualityV2, eventstuffv3 (cablingMap not applied to MC)",
       .tagComments = {
         {"cablingmap_ideal", "Sensor cabling map for MC (no cable swaps in MC!)"},
         {"detsetupv1_", "Ideal with magnet field +1T"},
         {"eventstuffv3_datav9.0=2026V0", "includes NZ's corrected TS ranges (but not really useful in MC!)"},
-        {"fibrequalityv2_datav9.0=2026V0", "based on DQM detector_status."},
+        {"fibrequalityv2_datav9.0=2026V0", "based on DQM detector_status w/ n_masked_ch, mean_offset, and set_pe"},
         {"pixelalignment_", "Ideal geometry (edb93c3, in the absence of misaligned geometry)"},
         {"pixelefficiency_datav9.0=2026V0", "Placeholder"},
         {"pixelqualitylmv2_datav9.0=2026V0", "Corrected swapped chipIDs, includes tot- and toa-grade"},
@@ -468,13 +495,18 @@ int main(int argc, const char* argv[]) {
       // A tag whose name ends with this GT is owned by it and is rewritten, so a
       // corrected alignment root file replaces the previous mppc/sensor IDs.
       // A borrowed or shared tag (fibrequality_ideal, another GT's alignment)
-      // is left in place.
+      // is left in place, unless a fibrequalityv2_ payload still lacks i_masked.
       bool owned = its.first.size() <= it2.size()
           && it2.compare(it2.size() - its.first.size(), its.first.size(), its.first) == 0;
       if (!owned && cdbTagOrPayloadTreeExists(jsondir, payloaddir, it2)) {
-        cout << "cdbInitGT: skip tag \"" << it2 << "\" (existing " << jsondir << "/tags/" << it2
-             << " and/or " << payloaddir << "/" << it2 << "/)" << endl;
-        continue;
+        bool rewriteFibreV2 = (string::npos != it2.find("fibrequalityv2_"))
+            && fibreQualityV2PayloadNeedsRewrite(payloaddir, it2);
+        if (!rewriteFibreV2) {
+          cout << "cdbInitGT: skip tag \"" << it2 << "\" (existing " << jsondir << "/tags/" << it2
+               << " and/or " << payloaddir << "/" << it2 << "/)" << endl;
+          continue;
+        }
+        cout << "cdbInitGT: rewrite tag \"" << it2 << "\" (payload schema lacks i_masked)" << endl;
       }
 
       // A GT with a root file uses it for every alignment tag. The CSV names
