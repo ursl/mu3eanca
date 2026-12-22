@@ -890,7 +890,11 @@ void determineNoisyPixels(TH2 *h, vector<int> &noisyPixels, vector<int> &columns
       // A listed column is already dead or suspect. Low pixels are beam-only,
       // and they are stored after the noisy-column removal so that removal
       // only drops the noisy pixels of this column.
-      if (gIsBeam && !columnListed(columns, ix - 1)) {
+      // ------------------------------------------------------------------------------
+      // This was added in 2025-09-15 to catch low pixels on beam-only chips.
+      // It is disabled for 2026-12-22 because it blows up too much the payload size!
+      // ------------------------------------------------------------------------------
+      if (0 && gIsBeam && !columnListed(columns, ix - 1)) {
         for (int iy = 1; iy <= h->GetNbinsY(); ++iy) {
           double nhits = h->GetBinContent(ix, iy);
           int qual = -1;
