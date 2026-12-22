@@ -10,6 +10,7 @@ using namespace std;
 
 // ----------------------------------------------------------------------
 runRecord::runRecord() :
+    fDataQualityIdx(-1), fRunInfoIdx(-1),
     fBORRunNumber(-1),
     fBORStartTime("unset"),
     fBORShiftCrew("unset"),
