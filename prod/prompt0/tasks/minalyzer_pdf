@@ -10,6 +10,9 @@
 # output/ is uploaded to rdb_url (mu3edb0 on merlin) as description=dqm.
 # comment is the production directory (prompt_workdir). A re-upload
 # removes every resource with that description, then stores the new PDF.
+# minalyzer_pdf_ignore_fail: if Minalyzer_pdf exits non-zero (for example
+# pdflatex missing on a compute node) and detector_status_runRUN.json
+# is present, skip the PDF upload and continue the pipeline.
 use strict;
 use warnings;
 use Cwd qw(getcwd);
@@ -51,6 +54,9 @@ my $comment = $ctx->{workdir} // "";
 my $rm_json = encode_json({description => "dqm"});
 
 my $csv_link = $ctx->{minalyzer_pdf_csv} // "";
+my $ignore_fail = $ctx->{minalyzer_pdf_ignore_fail} // "";
+$ignore_fail = ($ignore_fail ne "" && $ignore_fail ne "0") ? 1 : 0;
+my $status_json = "$rundir/output/detector_status_run$run.json";
 if ($ctx->{dry_run}) {
     if ($csv_link ne "" && $csv_link ne "csv") {
         TaskLib::task_log($ctx, $name, "would: symlink $rundir/csv -> $csv_link");
@@ -59,6 +65,10 @@ if ($ctx->{dry_run}) {
     }
     TaskLib::task_log($ctx, $name, "would: mkdir $rundir/output");
     TaskLib::task_log($ctx, $name, "would: (cd $rundir && @cmd)");
+    if ($ignore_fail) {
+        TaskLib::task_log($ctx, $name,
+            "would: continue if Minalyzer_pdf fails and $status_json exists");
+    }
     if ($rdb eq "") {
         TaskLib::task_log($ctx, $name, "rdb_url empty; PDF would not be uploaded");
     } else {
@@ -109,11 +119,22 @@ my $rc = system(@cmd);
 
 chdir($cwd) or die "minalyzer_pdf: cannot chdir back to $cwd: $!\n";
 if ($rc != 0) {
+    if ($ignore_fail && -f $status_json) {
+        TaskLib::task_log($ctx, $name,
+            "Minalyzer_pdf exit " . ($rc >> 8)
+            . "; $status_json present, skip PDF upload and continue");
+        exit 0;
+    }
     exit 2;
 }
 
 my $pdf = _result_pdf("$rundir/output", $run, $started);
 if ($pdf eq "") {
+    if ($ignore_fail && -f $status_json) {
+        TaskLib::task_log($ctx, $name,
+            "no PDF written in $rundir/output; $status_json present, continue");
+        exit 0;
+    }
     TaskLib::task_log($ctx, $name, "no PDF written in $rundir/output");
     exit 2;
 }

@@ -319,6 +319,7 @@ sub _ctx_kv {
         minalyzer_pdf_rundir => _strip($cfg->{minalyzer_pdf_rundir} // "{mu3eana}"),
         minalyzer_pdf_csv  => _strip($cfg->{minalyzer_pdf_csv} // ""),
         minalyzer_pdf_mode => _strip($cfg->{minalyzer_pdf_mode} // "pdf"),
+        minalyzer_pdf_ignore_fail => _strip($cfg->{minalyzer_pdf_ignore_fail} // ""),
         fill_quality_pixels_bin => _strip($cfg->{fill_quality_pixels_bin} //
             "bin/fillQualityPixels"),
         fill_quality_pixels_rundir => _strip($cfg->{fill_quality_pixels_rundir} //

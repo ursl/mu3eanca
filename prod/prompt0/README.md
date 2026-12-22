@@ -142,7 +142,7 @@ pipeline_alias: test=midasmeta
 | `skipSmallRuns` | Stop this run if RDB Events < `min_events` (exit 1) | live |
 | `minalyzer` | SLURM minalyzer over the raw file; hadd to `dqm_histos_XXXXX.root` | live |
 | `rdb_getRunRecord` | `syncJSON --rdb` for this run into `cdb_json` (`-a -f RUN -l RUN`) | live |
-| `minalyzer_pdf` | Login-node `Minalyzer_pdf` plots; upload the PDF to the RDB (`description=dqm`) | live |
+| `minalyzer_pdf` | Login-node `Minalyzer_pdf` plots; upload the PDF to the RDB (`description=dqm`). `minalyzer_pdf_ignore_fail` continues when the PDF step fails and `detector_status_runRUN.json` exists | live |
 | `batch_pipeline` | One SLURM job runs the `batch_pipeline` task list for this run; the login node submits and waits. Script and SLURM log/err are in `slurm/jobs/postdqm/RUN/` | live |
 | `fillQualityPixels` | Login-node pixel quality LM from the merged ROOT (`run2025/analysis`) | live |
 | `fillDetectorQualityPayloads` | Login-node tile, fibre, and pixel payloads from `detector_status_runRUN.json` and the fillQualityPixels CSV (`run2026`) | live |
