@@ -31,6 +31,7 @@ public:
   Status getAsicStatus(uint32_t asicID);
   bool   getAsicLock(uint32_t asicID);
   bool   getAsicHasData(uint32_t asicID);
+  bool   getAsicMasked(uint32_t asicID);
   int    getAsicQuality(uint32_t asicID);
   double getAsicThreshold(uint32_t asicID);
   double getAsicEfficiency(uint32_t asicID);
@@ -65,7 +66,7 @@ private:
   void calculate1(std::string hash);
 
   std::string fFibreQualityTag{"fibrequalityv2_"};
-  std::string fSchema{"ui_id,i_quality,i_lock,i_hasData,thr,eff,i_n_masked_ch,mean_offset,set_pe"};
+  std::string fSchema{"ui_id,i_quality,i_lock,i_hasData,i_masked,thr,eff,i_n_masked_ch,mean_offset,set_pe"};
 
   // -- local and private
   struct constants {
@@ -73,12 +74,12 @@ private:
     int quality;
     int lock;
     int hasData;
+    int masked;
     double threshold;
     double efficiency;
     int n_masked_ch; 
     double mean_offset;
     double set_pe;
-    int masked;
   };
 
   std::map<uint32_t, constants> fMapConstants;

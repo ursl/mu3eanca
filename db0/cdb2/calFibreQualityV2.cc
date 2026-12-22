@@ -83,6 +83,14 @@ bool calFibreQualityV2::getAsicHasData(uint32_t asicID) {
 }
 
 // ----------------------------------------------------------------------
+bool calFibreQualityV2::getAsicMasked(uint32_t asicID) {
+  if (fMapConstants.find(asicID) == fMapConstants.end()) {
+    return false;
+  }
+  return fMapConstants[asicID].masked;
+}
+
+// ----------------------------------------------------------------------
 int calFibreQualityV2::getAsicQuality(uint32_t asicID) {
   if (fMapConstants.find(asicID) == fMapConstants.end()) {
     return -1;
@@ -166,12 +174,12 @@ void calFibreQualityV2::calculate(string hash) {
     cq.quality = blob2Int(getData(ibuffer));
     cq.lock = blob2Int(getData(ibuffer));
     cq.hasData = blob2Int(getData(ibuffer));
+    cq.masked = blob2Int(getData(ibuffer));
     cq.threshold = blob2Double(getData(ibuffer));
     cq.efficiency = blob2Double(getData(ibuffer));
     cq.n_masked_ch = blob2Int(getData(ibuffer));
     cq.mean_offset = blob2Double(getData(ibuffer));
     cq.set_pe = blob2Double(getData(ibuffer));
-    cq.masked = 0;
     fMapConstants.insert(make_pair(cq.id, cq));
   }
   if (fVerbose > 0) cout << " inserted " << fMapConstants.size() << " constants" << endl;
@@ -225,6 +233,7 @@ string calFibreQualityV2::makeBLOB() {
     s << dumpArray(int2Blob(it.second.quality));
     s << dumpArray(int2Blob(it.second.lock));
     s << dumpArray(int2Blob(it.second.hasData));
+    s << dumpArray(int2Blob(it.second.masked));
     s << dumpArray(double2Blob(it.second.threshold));
     s << dumpArray(double2Blob(it.second.efficiency));
     s << dumpArray(int2Blob(it.second.n_masked_ch));
@@ -269,6 +278,7 @@ string calFibreQualityV2::printBLOBString(string blob, int verbosity) {
     int quality = blob2Int(getData(ibuffer));
     int lock = blob2Int(getData(ibuffer));
     int hasData = blob2Int(getData(ibuffer));
+    int masked = blob2Int(getData(ibuffer));
     double threshold = blob2Double(getData(ibuffer));
     double efficiency = blob2Double(getData(ibuffer));
     int n_masked_ch = blob2Int(getData(ibuffer));
@@ -278,6 +288,7 @@ string calFibreQualityV2::printBLOBString(string blob, int verbosity) {
          << " quality = " << quality
          << " lock = " << lock
          << " hasData = " << hasData
+         << " masked = " << masked
          << " threshold = " << threshold
          << " efficiency = " << efficiency
          << " n_masked_ch = " << n_masked_ch
@@ -299,7 +310,7 @@ void calFibreQualityV2::writeCSV(string filename) {
     return;
   }
   // Same column order as readCSV and the ideal fibre CSV.
-  OUTS << "#id, lock, hasData, quality, threshold, efficiency, n_masked_ch, mean_offset, set_pe" << endl;
+  OUTS << "#id, lock, hasData, quality, threshold, efficiency, n_masked_ch, mean_offset, set_pe, masked" << endl;
   OUTS << setprecision(17);
   for (auto it: fMapConstants) {
     const constants& a = it.second;
@@ -312,6 +323,7 @@ void calFibreQualityV2::writeCSV(string filename) {
          << ", " << a.n_masked_ch
          << ", " << a.mean_offset
          << ", " << a.set_pe
+         << ", " << a.masked
          << endl;
   }
   OUTS.close();
@@ -343,7 +355,8 @@ void calFibreQualityV2::readCSV(string filename) {
       a.n_masked_ch = (tokens.size() > 6) ? stoi(tokens[6]) : 0;
       a.mean_offset = (tokens.size() > 7) ? stod(tokens[7]) : 0.0;
       a.set_pe = (tokens.size() > 8) ? stod(tokens[8]) : 0.0;
-      a.masked = 0;
+      // Older CSVs stop at set_pe. A tenth column is masked.
+      a.masked = (tokens.size() > 9) ? stoi(tokens[9]) : 0;
       fMapConstants.insert(make_pair(id, a));
     }
   }
