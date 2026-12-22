@@ -15,9 +15,10 @@ using namespace std;
 // ----------------------------------------------------------------------
 // fillQualityFibres
 // ------------------
-// Read Detector.Fibre from detector_status_runRUN.json and write a
-// fibrequalityv2_ payload.
 //
+// LEGACY WILL BE REMOVED
+// Functionality has moved into mkQualityPayloadsWithDetectorStatusJSON
+// 
 // Usage:
 // ------
 // ./bin/fillQualityFibres -f ~/Downloads/detector_status_run23752.json -p payloads -g datav9.0=2026V0

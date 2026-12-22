@@ -35,8 +35,8 @@ using namespace std;
 // ----------------------------------------------------------------------
 // tileFillQuality
 // ------------------
-// Determine (placeholder/offline) DQM information for tileQuality
-//
+// LEGACY WILL BE REMOVED
+// Functionality has moved into mkQualityPayloadsWithDetectorStatusJSON
 // 
 // Examples:
 // ---------
