@@ -4,6 +4,7 @@
 #include "calAbs.hh"
 #include "calPixelQualityLM.hh"
 #include "calPixelQualityLMV2.hh"
+#include "cdbRest.hh"
 #include "Mu3eCalFactory.hh"
 
 using namespace std;
@@ -52,41 +53,88 @@ static void printPixelQualityLMV2Stats(calPixelQualityLMV2 *cpq) {
 }
 
 // ----------------------------------------------------------------------
+static string tagFromHash(const string& hash) {
+  string tag = hash;
+  if (tag.find("tag_") == 0) tag = tag.substr(4);
+  size_t iov = tag.rfind("_iov_");
+  if (iov != string::npos) tag = tag.substr(0, iov);
+  return tag;
+}
+
+// ----------------------------------------------------------------------
 // cdbPrintPayload /path/to/payload
+// cdbPrintPayload --uri URI --hash HASH
 // ---------------
 //
 // ----------------------------------------------------------------------
 
 int main(int argc, const char* argv[]) {
-  string filename(""), pdir(""), hash("");
+  string filename(""), pdir(""), hash(""), uri("");
   int verbose(10000);
 
-  for (int i = 0; i < argc; i++) {
-    if (!strcmp(argv[i], "-v")) verbose = atoi(argv[++i]);
+  for (int i = 1; i < argc; i++) {
+    if (!strcmp(argv[i], "-v") && i + 1 < argc) verbose = atoi(argv[++i]);
+    else if (!strcmp(argv[i], "--uri") && i + 1 < argc) uri = argv[++i];
+    else if (!strcmp(argv[i], "--hash") && i + 1 < argc) hash = argv[++i];
   }
 
-  if (argc < 2) {
-    cout << "provide a payload file" << endl;
-    return 0;
-  }
-  filename = argv[argc-1];
+  calAbs *c(0);
+  cdbRest *db(0);
 
-  pdir = filename.substr(0, filename.find_last_of("/")+1);
-  if (pdir.empty()) pdir = "./";
-  hash = filename.substr(filename.find_last_of("/")+1);
-  cout << "payload ->" << filename << "<-" << endl
-       << "dir ->" << pdir << "<-" << endl
-       << "hash ->" << hash << "<-" << endl;
+  if (!uri.empty() || !hash.empty()) {
+    if (uri.empty() || hash.empty()) {
+      cout << "usage: cdbPrintPayload --uri URI --hash HASH" << endl;
+      cout << "   or: cdbPrintPayload /path/to/payload" << endl;
+      return 0;
+    }
+    if (uri.find("http://") != 0 && uri.find("https://") != 0) {
+      cout << "cdbPrintPayload> --uri needs an http(s) REST URL" << endl;
+      return 1;
+    }
+    cout << "uri ->" << uri << "<-" << endl
+         << "hash ->" << hash << "<-" << endl;
+    db = new cdbRest(uri, 0);
+    string tag = tagFromHash(hash);
+    c = Mu3eCalFactory::instance()->createClassWithDB(tag, tag, db);
+    if (!c) {
+      cout << "unknown payload type" << endl;
+      delete db;
+      return 0;
+    }
+    payload pl = db->getPayload(hash);
+    if (pl.fHash != hash || pl.fBLOB.empty()) {
+      cout << "payload not found: " << hash << endl;
+      if (!pl.fComment.empty()) cout << pl.fComment << endl;
+      delete c;
+      delete db;
+      return 1;
+    }
+    c->insertPayload(hash, pl);
+  } else {
+    if (argc < 2) {
+      cout << "provide a payload file" << endl;
+      cout << "   or: cdbPrintPayload --uri URI --hash HASH" << endl;
+      return 0;
+    }
+    filename = argv[argc-1];
 
-  calAbs *c = Mu3eCalFactory::instance()->createClassFromFile(hash, pdir);
-  if (!c) {
-    cout << "unknown payload type or file not found" << endl;
-    return 0;
-  }
-  if (c->getError().compare(0, 6, "Error:") == 0) {
-    cout << c->getError() << endl;
-    delete c;
-    return 1;
+    pdir = filename.substr(0, filename.find_last_of("/")+1);
+    if (pdir.empty()) pdir = "./";
+    hash = filename.substr(filename.find_last_of("/")+1);
+    cout << "payload ->" << filename << "<-" << endl
+         << "dir ->" << pdir << "<-" << endl
+         << "hash ->" << hash << "<-" << endl;
+
+    c = Mu3eCalFactory::instance()->createClassFromFile(hash, pdir);
+    if (!c) {
+      cout << "unknown payload type or file not found" << endl;
+      return 0;
+    }
+    if (c->getError().compare(0, 6, "Error:") == 0) {
+      cout << c->getError() << endl;
+      delete c;
+      return 1;
+    }
   }
 
   printPayloadCommon(c, hash, verbose);
@@ -96,5 +144,6 @@ int main(int argc, const char* argv[]) {
     printPixelQualityLMV2Stats(cpq2);
   }
   delete c;
+  delete db;
   return 0;
 }
