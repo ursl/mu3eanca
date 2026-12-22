@@ -16,6 +16,7 @@ class calPixelMask;
 // - row overflow stored by itself (and not as inverse in linkM)
 // - link matrix and link mask
 // - all BIASDACS, VDACS, and a few CONFDACS
+// - NOTE: The totGrade and toAGrade are NOT part of the CSV!
 // ----------------------------------------------------------------------
 class calPixelQualityLMV2 : public calAbs, public PixelQualityStatus {
 public:
@@ -39,6 +40,8 @@ public:
 
   void readCsv(std::string filename); 
   void writeCsv(std::string filename);
+  // Overlay totGrade and toAGrade from detector_status_runXX.json onto chips already loaded from CSV.
+  void applyDetectorStatusJSON(std::string filename);
 
   Status getStatus(unsigned int chipid, int icol, int irow);
   Status getColStatus(unsigned int chipid, int icol);
@@ -72,6 +75,10 @@ public:
   int getNLinks(unsigned int chipid) const;
   int getCkdivend(unsigned int chipid);
   int getCkdivend2(unsigned int chipid);
+  int getToTGrade(unsigned int chipid);
+  int getToAGrade(unsigned int chipid);
+  void setToTGrade(unsigned int chipid, int grade);
+  void setToAGrade(unsigned int chipid, int grade);
   std::string getLinkMask(unsigned int chipid) const;
   std::string getLinkMatrix(unsigned int chipid) const;
 
@@ -89,6 +96,9 @@ public:
              VNRegC, VNFollPix, VNFBPix, VNPix, ThRes, BLResPix, BiasBlock_on, Bandgap_on,
              SelFast, timerend, ckdivend, ckdivend2,
              vcal, BLPix, ThPix, ThHigh, ThLow, ThHigh2, ThLow2, Baseline, VDAC1, ref_Vss;
+    // -- JSON spelling is totGrade and toAGrade. Default 9 matches detector_status unset chips.
+    int toTGrade{9};
+    int toAGrade{9};
   };
 
   const constants* getChipConstants(uint32_t chipid) const;
@@ -112,6 +122,7 @@ private:
 
   // -- pixelqualitylm_ payload, filled into the V2 constants
   void calculate1(std::string hash);
+  bool schemaHasTotToAGrades(const std::string& schema) const;
 
   std::string fPixelQualityTag{"pixelqualitylmv2_"};
   std::string fSchema{
@@ -127,6 +138,7 @@ private:
     ",ui_VNRegC,ui_NFollPix,ui_NFBPix,ui_NPix,ui_ThRes,ui_BLResPix,ui_BiasBlock_on,ui_Bandgap_on"
     ",ui_SelFast,ui_timerend,ui_ckdivend,ui_ckdivend2"
     ",ui_vcal,ui_BLPix,ui_ThPix,ui_ThHigh,ui_ThLow,ui_ThHigh2,ui_ThLow2,ui_Baseline,ui_VDAC1,ui_ref_Vss"
+    ",ui_totGrade,ui_toAGrade"
   };
 
   std::map<uint32_t, constants> fMapConstants;

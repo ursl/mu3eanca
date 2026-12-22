@@ -2,14 +2,18 @@
 
 #include <iomanip>
 #include <iostream>
+#include <fstream>
 #include <sstream>
 #include "calPixelQualityLMV2.hh"
 #include "calPixelQualityLM.hh"
 #include "calPixelMask.hh"
 #include "Mu3eConditions.hh"
 
+#include <nlohmann/json.hpp>
+
 
 using namespace std;
+using json = nlohmann::ordered_json;
 
 // ----------------------------------------------------------------------
 calPixelQualityLMV2::calPixelQualityLMV2(cdbAbs *db) : calAbs(db) {
@@ -90,6 +94,12 @@ int calPixelQualityLMV2::pixelQualityPayloadVersion(const string& schema, const 
   if (string::npos != schema.find("ui_linkA")) return 1;
   if (string::npos != schema.find("i_link[")) return 2;
   return 2;
+}
+
+
+// ----------------------------------------------------------------------
+bool calPixelQualityLMV2::schemaHasTotToAGrades(const string& schema) const {
+  return string::npos != schema.find("totGrade");
 }
 
 
@@ -213,6 +223,11 @@ void calPixelQualityLMV2::calculate(string hash) {
     a.Baseline = blob2UnsignedInt(getData(ibuffer));
     a.VDAC1 = blob2UnsignedInt(getData(ibuffer));
     a.ref_Vss = blob2UnsignedInt(getData(ibuffer));
+    // Old pixelqualitylmv2_ payloads stop at ref_Vss. New ones append totGrade and toAGrade.
+    if (schemaHasTotToAGrades(pl.fSchema)) {
+      a.toTGrade = static_cast<int>(blob2UnsignedInt(getData(ibuffer)));
+      a.toAGrade = static_cast<int>(blob2UnsignedInt(getData(ibuffer)));
+    }
 
     // -- insert
     fMapConstants.insert(make_pair(a.id, a));
@@ -443,6 +458,74 @@ int calPixelQualityLMV2::getCkdivend2(unsigned int chipid) {
 
 
 // ----------------------------------------------------------------------
+int calPixelQualityLMV2::getToTGrade(unsigned int chipid) {
+  if (fMapConstants.find(chipid) == fMapConstants.end()) {
+    return -1;
+  }
+  return fMapConstants[chipid].toTGrade;
+}
+
+
+// ----------------------------------------------------------------------
+int calPixelQualityLMV2::getToAGrade(unsigned int chipid) {
+  if (fMapConstants.find(chipid) == fMapConstants.end()) {
+    return -1;
+  }
+  return fMapConstants[chipid].toAGrade;
+}
+
+
+// ----------------------------------------------------------------------
+void calPixelQualityLMV2::setToTGrade(unsigned int chipid, int grade) {
+  if (fMapConstants.find(chipid) == fMapConstants.end()) return;
+  fMapConstants[chipid].toTGrade = grade;
+}
+
+
+// ----------------------------------------------------------------------
+void calPixelQualityLMV2::setToAGrade(unsigned int chipid, int grade) {
+  if (fMapConstants.find(chipid) == fMapConstants.end()) return;
+  fMapConstants[chipid].toAGrade = grade;
+}
+
+
+// ----------------------------------------------------------------------
+void calPixelQualityLMV2::applyDetectorStatusJSON(string filename) {
+  ifstream INS(filename);
+  if (!INS.is_open()) {
+    cout << "calPixelQualityLMV2::applyDetectorStatusJSON> Error, file " + filename + " not found" << endl;
+    return;
+  }
+  json j;
+  INS >> j;
+  INS.close();
+
+  if (!(j.contains("Detector") && j["Detector"].contains("Pixel") && j["Detector"]["Pixel"].is_array())) {
+    cout << "calPixelQualityLMV2::applyDetectorStatusJSON> Error, no Detector.Pixel array in " << filename << endl;
+    return;
+  }
+
+  int nUpdated(0), nMissing(0);
+  for (const auto& chip : j["Detector"]["Pixel"]) {
+    uint32_t id = chip.at("id").get<uint32_t>();
+    auto it = fMapConstants.find(id);
+    if (it == fMapConstants.end()) {
+      ++nMissing;
+      continue;
+    }
+    if (chip.contains("toTGrade")) it->second.toTGrade = chip.at("toTGrade").get<int>();
+    if (chip.contains("totGrade")) it->second.toTGrade = chip.at("totGrade").get<int>();
+    if (chip.contains("toAGrade")) it->second.toAGrade = chip.at("toAGrade").get<int>();
+    ++nUpdated;
+  }
+  cout << "calPixelQualityLMV2::applyDetectorStatusJSON> updated " << nUpdated
+       << " chips from " << filename;
+  if (nMissing > 0) cout << ", " << nMissing << " JSON chips were not in the CSV map";
+  cout << endl;
+}
+
+
+// ----------------------------------------------------------------------
 bool calPixelQualityLMV2::isLinkDead(unsigned int chipid, unsigned int ilink) {
   if (fMapConstants.find(chipid) == fMapConstants.end()) {
     return true; // -- chip not found
@@ -614,6 +697,14 @@ string calPixelQualityLMV2::printBLOBString(std::string sblob, int verbosity) {
 
   stringstream ss;
 
+  // Fresh makeBLOB() output has the current schema. A stored payload keeps the schema it was written with.
+  bool hasGrades = true;
+  for (const auto& it : fTagIOVPayloadMap) {
+    if (it.second.fBLOB != sblob) continue;
+    hasGrades = schemaHasTotToAGrades(it.second.fSchema);
+    break;
+  }
+
   std::vector<char> buffer(sblob.begin(), sblob.end());
   std::vector<char>::iterator ibuffer = buffer.begin();
 
@@ -691,6 +782,11 @@ string calPixelQualityLMV2::printBLOBString(std::string sblob, int verbosity) {
         if (name == s) ss << name << ": " << value << ", ";
       }
     }
+    if (hasGrades) {
+      unsigned int toTGrade = blob2UnsignedInt(getData(ibuffer));
+      unsigned int toAGrade = blob2UnsignedInt(getData(ibuffer));
+      ss << " toTGrade: " << toTGrade << ", toAGrade: " << toAGrade;
+    }
     ss << endl;
   }
   return ss.str();
@@ -752,6 +848,8 @@ string calPixelQualityLMV2::makeBLOB() {
     u(a.SelFast); u(a.timerend); u(a.ckdivend); u(a.ckdivend2);
     u(a.vcal); u(a.BLPix); u(a.ThPix); u(a.ThHigh); u(a.ThLow); u(a.ThHigh2); u(a.ThLow2);
     u(a.Baseline); u(a.VDAC1); u(a.ref_Vss);
+    u(static_cast<unsigned int>(a.toTGrade));
+    u(static_cast<unsigned int>(a.toAGrade));
   }
   return s.str();
 }
