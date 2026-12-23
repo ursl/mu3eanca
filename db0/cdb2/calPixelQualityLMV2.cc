@@ -730,16 +730,6 @@ string calPixelQualityLMV2::printBLOBString(std::string sblob, int verbosity) {
 
   stringstream ss;
 
-  // Fresh makeBLOB() output has the current schema. A stored payload keeps the schema it was written with.
-  bool hasGrades = true;
-  bool hasMedianHits = true;
-  for (const auto& it : fTagIOVPayloadMap) {
-    if (it.second.fBLOB != sblob) continue;
-    hasGrades = schemaHasTotToAGrades(it.second.fSchema);
-    hasMedianHits = (string::npos != it.second.fSchema.find("medianHits"));
-    break;
-  }
-
   std::vector<char> buffer(sblob.begin(), sblob.end());
   std::vector<char>::iterator ibuffer = buffer.begin();
 
