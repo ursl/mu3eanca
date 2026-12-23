@@ -64,8 +64,7 @@ static string tagFromHash(const string& hash) {
 // ----------------------------------------------------------------------
 // cdbPrintPayload /path/to/payload
 // cdbPrintPayload --uri URI --hash HASH
-// ---------------
-//
+// cdbPrintPayload --uri http://localhost:5050/cdb --hash tag_pixelqualitylmv2_datav9.0=2026V0_iov_23752
 // ----------------------------------------------------------------------
 
 int main(int argc, const char* argv[]) {
