@@ -291,7 +291,9 @@ bool writeIOVsToFile(const string& filepath, const string& tag, const vector<int
   }
   out << "}\n";
   out.close();
-  cout << "insertIovTag: wrote " << filepath << " with " << runs.size() << " runs" << endl;
+  // -c writes IOVs [1], independent of the previous run list.
+  size_t nRuns = clear ? 1 : runs.size();
+  cout << "insertIovTag: wrote " << filepath << " with " << nRuns << " runs" << endl;
   return true;
 }
 
