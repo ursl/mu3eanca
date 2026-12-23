@@ -353,8 +353,8 @@ int main(int argc, char* argv[]) {
       }
 
       // -- Quality vs alignment size check
+      // Fibre quality is per ASIC; fibre alignment is per fibre. Skip that pair.
       if (tag.find("pixelqualitylm") == 0 
-          || tag.find("fibrequality") == 0 
           || tag.find("tilequality") == 0
           || tag.find("pixelefficiency") == 0
           || tag.find("pixeltimecalibration") == 0
@@ -363,8 +363,6 @@ int main(int argc, char* argv[]) {
         const char* alignPrefix = nullptr;
         if (tag.find("pixelqualitylm") == 0) {
           alignPrefix = "pixelalignment";
-        } else if (tag.find("fibrequality") == 0) {
-          alignPrefix = "fibrealignment";
         } else if (tag.find("tilequality") == 0) {
           alignPrefix = "tilealignment";
         } else if (tag.find("pixelefficiency") == 0) {

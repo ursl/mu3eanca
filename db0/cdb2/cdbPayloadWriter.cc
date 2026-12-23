@@ -1678,17 +1678,17 @@ void cdbPayloadWriter::writeTileQualityIdealInput(string filename, std::string m
 
 // ----------------------------------------------------------------------
 void cdbPayloadWriter::writeFibreQualityV2IdealInput(string filename, std::string mode) {
-  cout << "   ->cdbWritePayload::writeFibreQualityV2IdealInput> writing fibre IDs to file " << filename
+  cout << "   ->cdbWritePayload::writeFibreQualityV2IdealInput> writing fibre ASIC IDs to file " << filename
       << " for mode " << mode
        << endl;
 
-  vector<unsigned int> vFibreIDs;
-  fillFibreIDs(vFibreIDs, mode);
+  vector<unsigned int> vAsicIDs;
+  fillFibreAsicIDs(vAsicIDs, mode);
 
   ofstream ONS;
   ONS.open(filename);
   // id, lock, hasData, quality, threshold, efficiency, n_masked_ch, mean_offset, set_pe, masked
-  for (auto &id : vFibreIDs) {
+  for (auto &id : vAsicIDs) {
     ONS << id << ", 1, 1, 1, 10., 1.0, 0, 0.0, 0.0, 0" << endl;
   }
   ONS.close();
@@ -2097,6 +2097,25 @@ void cdbPayloadWriter::fillFibreIDs(std::vector<unsigned int> &vFibreIDs, std::s
     vFibreIDs.insert(vFibreIDs.end(), fFibreIDs.begin(), fFibreIDs.end());
   } else if (mode.find("ideal") != string::npos) {
     vFibreIDs.insert(vFibreIDs.end(), fFibreIDs.begin(), fFibreIDs.end());
+  } else {
+    cout << "Error: invalid mode " << mode << endl;
+    return;
+  }
+}
+
+
+// ----------------------------------------------------------------------
+void cdbPayloadWriter::fillFibreAsicIDs(std::vector<unsigned int> &vAsicIDs, std::string mode) {
+  vAsicIDs.clear();
+  // detector_status Detector.Fibre and the run payloads are per ASIC, IDs 0..95.
+  // 2025 and 2026 quality payloads both use this ASIC list.
+  if (mode == "all"
+      || mode.find("2025") != string::npos
+      || mode.find("2026") != string::npos
+      || mode.find("ideal") != string::npos) {
+    for (unsigned int id = 0; id < 96; ++id) {
+      vAsicIDs.push_back(id);
+    }
   } else {
     cout << "Error: invalid mode " << mode << endl;
     return;

@@ -101,6 +101,9 @@ public:
   // -- fill vector with fibre IDs based on mode (no non-ideal mode available currently)
   void fillFibreIDs(std::vector<unsigned int> &vFibreIDs, std::string mode);
 
+  // -- fill vector with fibre ASIC IDs used by fibrequalityv2 (detector_status Detector.Fibre)
+  void fillFibreAsicIDs(std::vector<unsigned int> &vAsicIDs, std::string mode);
+
   // -- fill vector with mppc IDs based on mode (no non-ideal mode available currently)
   void fillMppcIDs(std::vector<unsigned int> &vMppcIDs, std::string mode);
 
