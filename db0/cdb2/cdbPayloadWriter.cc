@@ -1590,6 +1590,7 @@ void cdbPayloadWriter::writePixelQualityLMV2IdealInput(string filename, std::str
        << ",VNRegC,VNFollPix,VNFBPix,VNPix,ThRes,BLResPix,BiasBlock_on,Bandgap_on"
        << ",SelFast,timerend,ckdivend,ckdivend2"
        << ",vcal,BLPix,ThPix,ThHigh,ThLow,ThHigh2,ThLow2,Baseline,VDAC1,ref_Vss"
+       << ",nlink[,medianHits],nlink[,nPixNoHits]"
        << " NB: nlink 3 = A,B,C; nlink 1 = M. 0 = good, 1 = noisy, 2 = suspect, 3 = declared bad, 9 = turned off"
        << endl;
 
@@ -1616,6 +1617,9 @@ void cdbPayloadWriter::writePixelQualityLMV2IdealInput(string filename, std::str
       (void)name;
       OUTS << ",42";
     }
+    // Ideal chips have no measured median and no empty pixels.
+    if (vtx) OUTS << ",3,0,0,0,3,0,0,0";
+    else     OUTS << ",1,0,1,0";
     OUTS << endl;
   }
   OUTS.close();

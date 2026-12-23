@@ -223,10 +223,19 @@ void calPixelQualityLMV2::calculate(string hash) {
     a.Baseline = blob2UnsignedInt(getData(ibuffer));
     a.VDAC1 = blob2UnsignedInt(getData(ibuffer));
     a.ref_Vss = blob2UnsignedInt(getData(ibuffer));
-    // Old pixelqualitylmv2_ payloads stop at ref_Vss. New ones append totGrade and toAGrade.
-    if (schemaHasTotToAGrades(pl.fSchema)) {
-      a.toTGrade = static_cast<int>(blob2UnsignedInt(getData(ibuffer)));
-      a.toAGrade = static_cast<int>(blob2UnsignedInt(getData(ibuffer)));
+    a.toTGrade = static_cast<int>(blob2UnsignedInt(getData(ibuffer)));
+    a.toAGrade = static_cast<int>(blob2UnsignedInt(getData(ibuffer)));
+    int nMed = blob2Int(getData(ibuffer));
+    a.medianHits.clear();
+    a.medianHits.reserve(nMed);
+    for (int i = 0; i < nMed; ++i) {
+      a.medianHits.push_back(blob2Double(getData(ibuffer)));
+    }
+    int nNoHits = blob2Int(getData(ibuffer));
+    a.nPixNoHits.clear();
+    a.nPixNoHits.reserve(nNoHits);
+    for (int i = 0; i < nNoHits; ++i) {
+      a.nPixNoHits.push_back(blob2Int(getData(ibuffer)));
     }
 
     // -- insert
@@ -668,6 +677,30 @@ double calPixelQualityLMV2::getLVDSErrorRate(unsigned int chipid, unsigned int i
 
 
 // ----------------------------------------------------------------------
+double calPixelQualityLMV2::getMedianHits(unsigned int chipid, unsigned int ilink) {
+  if (fMapConstants.find(chipid) == fMapConstants.end()) {
+    return -1.;
+  }
+  const vector<double>& m = fMapConstants[chipid].medianHits;
+  if (m.size() == 1) return m[0];
+  if (ilink < m.size()) return m[ilink];
+  return -1.;
+}
+
+
+// ----------------------------------------------------------------------
+int calPixelQualityLMV2::getNPixNoHits(unsigned int chipid, unsigned int ilink) {
+  if (fMapConstants.find(chipid) == fMapConstants.end()) {
+    return -1;
+  }
+  const vector<int>& n = fMapConstants[chipid].nPixNoHits;
+  if (n.size() == 1) return n[0];
+  if (ilink < n.size()) return n[ilink];
+  return -1;
+}
+
+
+// ----------------------------------------------------------------------
 void calPixelQualityLMV2::printPixelQuality(unsigned int chipid, Status desiredStatus) {
   int cols = getNcolWithStatus(chipid, desiredStatus);
   int pixels = getNpixWithStatus(chipid, desiredStatus);
@@ -699,9 +732,11 @@ string calPixelQualityLMV2::printBLOBString(std::string sblob, int verbosity) {
 
   // Fresh makeBLOB() output has the current schema. A stored payload keeps the schema it was written with.
   bool hasGrades = true;
+  bool hasMedianHits = true;
   for (const auto& it : fTagIOVPayloadMap) {
     if (it.second.fBLOB != sblob) continue;
     hasGrades = schemaHasTotToAGrades(it.second.fSchema);
+    hasMedianHits = (string::npos != it.second.fSchema.find("medianHits"));
     break;
   }
 
@@ -783,11 +818,27 @@ string calPixelQualityLMV2::printBLOBString(std::string sblob, int verbosity) {
       }
     }
     ss << endl;
-    if (hasGrades) {
-      unsigned int toTGrade = blob2UnsignedInt(getData(ibuffer));
-      unsigned int toAGrade = blob2UnsignedInt(getData(ibuffer));
-      ss << "     toTGrade: " << toTGrade << ", toAGrade: " << toAGrade << endl;
+    unsigned int toTGrade = blob2UnsignedInt(getData(ibuffer));
+    unsigned int toAGrade = blob2UnsignedInt(getData(ibuffer));
+    ss << "     toTGrade: " << toTGrade << ", toAGrade: " << toAGrade << endl;
+    int nMed = blob2Int(getData(ibuffer));
+    ss << "     median hits:";
+    if (nMed == 1) ss << " M:";
+    else if (nMed == 3) ss << " A/B/C:";
+    else ss << ":";
+    for (int i = 0; i < nMed; ++i) {
+      ss << (i ? "/" : " ") << blob2Double(getData(ibuffer));
     }
+    ss << endl;
+    int nNoHits = blob2Int(getData(ibuffer));
+    ss << "     nPixNoHits:";
+    if (nNoHits == 1) ss << " M:";
+    else if (nNoHits == 3) ss << " A/B/C:";
+    else ss << ":";
+    for (int i = 0; i < nNoHits; ++i) {
+      ss << (i ? "/" : " ") << blob2Int(getData(ibuffer));
+    }
+    ss << endl;
   }
   return ss.str();
 }
@@ -850,6 +901,15 @@ string calPixelQualityLMV2::makeBLOB() {
     u(a.Baseline); u(a.VDAC1); u(a.ref_Vss);
     u(static_cast<unsigned int>(a.toTGrade));
     u(static_cast<unsigned int>(a.toAGrade));
+    // All V2 payloads carry one medianHits and nPixNoHits entry per link.
+    vector<double> medianHits = a.medianHits;
+    vector<int> nPixNoHits = a.nPixNoHits;
+    if (medianHits.size() != a.linkQual.size()) medianHits.assign(a.linkQual.size(), 0.);
+    if (nPixNoHits.size() != a.linkQual.size()) nPixNoHits.assign(a.linkQual.size(), 0);
+    s << dumpArray(int2Blob(static_cast<int>(medianHits.size())));
+    for (double hits : medianHits) s << dumpArray(double2Blob(hits));
+    s << dumpArray(int2Blob(static_cast<int>(nPixNoHits.size())));
+    for (int n : nPixNoHits) s << dumpArray(int2Blob(n));
   }
   return s.str();
 }
@@ -923,6 +983,13 @@ void calPixelQualityLMV2::readCsv(string filename) {
     dac(a.SelFast); dac(a.timerend); dac(a.ckdivend); dac(a.ckdivend2);
     dac(a.vcal); dac(a.BLPix); dac(a.ThPix); dac(a.ThHigh); dac(a.ThLow); dac(a.ThHigh2); dac(a.ThLow2);
     dac(a.Baseline); dac(a.VDAC1); dac(a.ref_Vss);
+
+    int nMed = stoi(tokens[k++]);
+    a.medianHits.clear();
+    for (int i = 0; i < nMed; ++i) a.medianHits.push_back(stod(tokens[k++]));
+    int nNoHits = stoi(tokens[k++]);
+    a.nPixNoHits.clear();
+    for (int i = 0; i < nNoHits; ++i) a.nPixNoHits.push_back(stoi(tokens[k++]));
     fMapConstants.insert(make_pair(a.id, a));
   }
 
@@ -943,6 +1010,7 @@ void calPixelQualityLMV2::writeCsv(string filename) {
        << ",VNRegC,VNFollPix,VNFBPix,VNPix,ThRes,BLResPix,BiasBlock_on,Bandgap_on"
        << ",SelFast,timerend,ckdivend,ckdivend2"
        << ",vcal,BLPix,ThPix,ThHigh,ThLow,ThHigh2,ThLow2,Baseline,VDAC1,ref_Vss"
+       << ",nlink[,medianHits],nlink[,nPixNoHits]"
        << " NB: nlink 3 = A,B,C; nlink 1 = M. 0 = good, 1 = noisy, 2 = suspect, 3 = declared bad, 9 = turned off"
        << endl;
 
@@ -974,6 +1042,14 @@ void calPixelQualityLMV2::writeCsv(string filename) {
     dac(a.SelFast); dac(a.timerend); dac(a.ckdivend); dac(a.ckdivend2);
     dac(a.vcal); dac(a.BLPix); dac(a.ThPix); dac(a.ThHigh); dac(a.ThLow); dac(a.ThHigh2); dac(a.ThLow2);
     dac(a.Baseline); dac(a.VDAC1); dac(a.ref_Vss);
+    vector<double> medianHits = a.medianHits;
+    vector<int> nPixNoHits = a.nPixNoHits;
+    if (medianHits.size() != a.linkQual.size()) medianHits.assign(a.linkQual.size(), 0.);
+    if (nPixNoHits.size() != a.linkQual.size()) nPixNoHits.assign(a.linkQual.size(), 0);
+    OUTS << "," << medianHits.size();
+    for (double hits : medianHits) OUTS << "," << hits;
+    OUTS << "," << nPixNoHits.size();
+    for (int n : nPixNoHits) OUTS << "," << n;
     OUTS << endl;
   }
   OUTS.close();

@@ -65,7 +65,7 @@ using namespace std;
 // ----------------------------------------------------------------------
 
 #define JSONDIR "/data/experiment/mu3e/cdb/"
-#define CSVSCHEMA "#chipID,nlink[,qual],ncol[,icol,iqual],npix[,icol,irow,iqual],nrate[,lvdserrrate],ovflratio,linkMask,linkMatrix,VNTimerDel,VPTimerDel,VNDAC,VPFoll,VNComp,VNHB,VPComp2,VPPump,VNLVDSDel,VNLVDS,VNDcl,VPDcl,VNDelPreEmp,VPDelPreEmp,VNDelDcl,VPDelDcl,VNDelDclMux,VPDelDclMux,VNVCO,VPVCO,VNOutPix,VPLoadPix,VNBiasPix,BLResDig,VNPix2,VPDAC,VPComp1,VNDel,VNRegC,VNFollPix,VNFBPix,VNPix,ThRes,BLResPix,BiasBlock_on,Bandgap_on,SelFast,timerend,ckdivend,ckdivend2,vcal,BLPix,ThPix,ThHigh,ThLow,ThHigh2,ThLow2,Baseline,VDAC1,ref_Vss NB: nlink 3 = A,B,C; nlink 1 = M"
+#define CSVSCHEMA "#chipID,nlink[,qual],ncol[,icol,iqual],npix[,icol,irow,iqual],nrate[,lvdserrrate],ovflratio,linkMask,linkMatrix,VNTimerDel,VPTimerDel,VNDAC,VPFoll,VNComp,VNHB,VPComp2,VPPump,VNLVDSDel,VNLVDS,VNDcl,VPDcl,VNDelPreEmp,VPDelPreEmp,VNDelDcl,VPDelDcl,VNDelDclMux,VPDelDclMux,VNVCO,VPVCO,VNOutPix,VPLoadPix,VNBiasPix,BLResDig,VNPix2,VPDAC,VPComp1,VNDel,VNRegC,VNFollPix,VNFBPix,VNPix,ThRes,BLResPix,BiasBlock_on,Bandgap_on,SelFast,timerend,ckdivend,ckdivend2,vcal,BLPix,ThPix,ThHigh,ThLow,ThHigh2,ThLow2,Baseline,VDAC1,ref_Vss,nlink[,medianHits],nlink[,nPixNoHits] NB: nlink 3 = A,B,C; nlink 1 = M"
 // ----------------------------------------------------------------------
 struct pixhit {
   unsigned int ichip;
@@ -86,7 +86,10 @@ void chipIDSpecBook(int chipid, int &station, int &layer, int &phi, int &z);
 bool determineBrokenLinks(TH2 *h, vector<int> &links, double &overflowRatio);
 void writeV2Chip(ofstream &ofs, int chipID, const AsicInfo &ai,
                  const vector<int> &quals, double overflowRatio,
-                 const vector<int> &columns, const vector<int> &pixels);
+                 const vector<int> &columns, const vector<int> &pixels,
+                 const vector<double> &medianHits, const vector<int> &nPixNoHits);
+void determineLinkHitStats(TH2 *h, const vector<int> &links,
+                           vector<double> &medianHits, vector<int> &nPixNoHits);
 bool linkCoversColumn(const vector<int> &links, int ix);
 void determineDeadColumns(TH2 *h, vector<int> &colums, vector<int> &links);
 void determineNoisyPixels(TH2 *h, vector<int> &pixels, vector<int> &colums, vector<int> &links); // icol,irow,iqual
@@ -253,7 +256,9 @@ int main(int argc, char* argv[]) {
         ideal.ckdivend = 31;
         vector<int> quals = {0, 0, 0};
         vector<int> none;
-        writeV2Chip(ofs, cpa->id(i), ideal, quals, 0., none, none);
+        vector<double> medianHits = {0., 0., 0.};
+        vector<int> nPixNoHits = {0, 0, 0};
+        writeV2Chip(ofs, cpa->id(i), ideal, quals, 0., none, none, medianHits, nPixNoHits);
       }
     }  
     ofs.close();
@@ -398,6 +403,8 @@ int main(int argc, char* argv[]) {
 
   // -- do analysis
   vector<int> deadlinks, deadcolumns, noisyPixels;
+  vector<double> medianHits;
+  vector<int> nPixNoHits;
   if (gSystem->AccessPathName("csv")) {
     if (gSystem->mkdir("csv") != 0) {
       cout << "ERROR: cannot create directory csv" << endl;
@@ -419,6 +426,8 @@ int main(int argc, char* argv[]) {
     deadlinks.clear();
     deadcolumns.clear();
     noisyPixels.clear();
+    medianHits.clear();
+    nPixNoHits.clear();
     // -- determine broken links
     if (verbose > 0) cout << "mHitmaps[" << it.first << "] : " << mHitmaps[it.first]->GetName() << endl;
     double overflowRatio = 0.;
@@ -434,12 +443,14 @@ int main(int argc, char* argv[]) {
    
     // -- determine noisy pixels
     determineNoisyPixels(mHitmaps[it.first], noisyPixels, deadcolumns, deadlinks);
+    determineLinkHitStats(mHitmaps[it.first], deadlinks, medianHits, nPixNoHits);
 
     AsicInfo ai;
     auto iinfo = gRunInfoMap.find(static_cast<int>(it.first));
     if (iinfo != gRunInfoMap.end()) ai = iinfo->second;
     if (ai.ckdivend2 == 0) ai.ckdivend2 = ckdivend2Default;
-    writeV2Chip(ofs, static_cast<int>(it.first), ai, deadlinks, overflowRatio, deadcolumns, noisyPixels);
+    writeV2Chip(ofs, static_cast<int>(it.first), ai, deadlinks, overflowRatio, deadcolumns, noisyPixels,
+                medianHits, nPixNoHits);
   }
   ofs.close();
 
@@ -526,7 +537,8 @@ bool linkCoversColumn(const vector<int> &links, int ix) {
 // ckdivend and ckdivend2 are DAC fields, after timerend.
 void writeV2Chip(ofstream &ofs, int chipID, const AsicInfo &ai,
                  const vector<int> &quals, double overflowRatio,
-                 const vector<int> &columns, const vector<int> &pixels) {
+                 const vector<int> &columns, const vector<int> &pixels,
+                 const vector<double> &medianHits, const vector<int> &nPixNoHits) {
   const bool single = quals.size() == 1;
   string mask, matrix;
   vector<double> rates;
@@ -579,7 +591,54 @@ void writeV2Chip(ofstream &ofs, int chipID, const AsicInfo &ai,
   dac[44] = static_cast<uint32_t>(ai.vdacThLow);
   dac[47] = static_cast<uint32_t>(ai.vdacBaseline);
   for (int i = 0; i < 50; ++i) ofs << "," << dac[i];
+  ofs << "," << medianHits.size();
+  for (double hits : medianHits) ofs << "," << hits;
+  ofs << "," << nPixNoHits.size();
+  for (int n : nPixNoHits) ofs << "," << n;
   ofs << endl;
+}
+
+// ----------------------------------------------------------------------
+// Per-link median of occupied-pixel hits, and pixels with no hits.
+// Vertex A/B/C use columns 1-88, 89-172, 173-256. Layer 3 M uses the whole sensor.
+void determineLinkHitStats(TH2 *h, const vector<int> &links,
+                           vector<double> &medianHits, vector<int> &nPixNoHits) {
+  medianHits.clear();
+  nPixNoHits.clear();
+  const int nlink = static_cast<int>(links.size());
+  static const int kX1[3] = {1, 89, 173};
+  static const int kX2[3] = {88, 172, 256};
+
+  for (int ilink = 0; ilink < nlink; ++ilink) {
+    int x1 = 1;
+    int x2 = h->GetNbinsX();
+    if (nlink == 3) {
+      x1 = kX1[ilink];
+      x2 = kX2[ilink];
+    }
+    vector<double> hitCounts;
+    int nNoHits = 0;
+    for (int ix = x1; ix <= x2; ++ix) {
+      for (int iy = 1; iy <= 250; ++iy) {
+        double nhits = h->GetBinContent(ix, iy);
+        if (nhits > 0.) hitCounts.push_back(nhits);
+        else ++nNoHits;
+      }
+    }
+    double median = 0.;
+    const int npix = static_cast<int>(hitCounts.size());
+    if (npix > 0) {
+      const int mid = npix / 2;
+      nth_element(hitCounts.begin(), hitCounts.begin() + mid, hitCounts.end());
+      median = hitCounts[mid];
+      if ((npix % 2) == 0) {
+        double lower = *max_element(hitCounts.begin(), hitCounts.begin() + mid);
+        median = 0.5 * (lower + median);
+      }
+    }
+    medianHits.push_back(median);
+    nPixNoHits.push_back(nNoHits);
+  }
 }
 
 // ----------------------------------------------------------------------

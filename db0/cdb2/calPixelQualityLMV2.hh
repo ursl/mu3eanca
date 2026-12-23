@@ -17,6 +17,7 @@ class calPixelMask;
 // - link matrix and link mask
 // - all BIASDACS, VDACS, and a few CONFDACS
 // - NOTE: The totGrade and toAGrade are NOT part of the CSV!
+// - medianHits and nPixNoHits per link
 // ----------------------------------------------------------------------
 class calPixelQualityLMV2 : public calAbs, public PixelQualityStatus {
 public:
@@ -72,6 +73,10 @@ public:
   // -- this can be queried per link
   double getLVDSErrorRate(unsigned int chipid, unsigned int ilink);
 
+  // -- this can be queried per link
+  double getMedianHits(unsigned int chipid, unsigned int ilink);
+  int getNPixNoHits(unsigned int chipid, unsigned int ilink);
+
   int getNLinks(unsigned int chipid) const;
   int getCkdivend(unsigned int chipid);
   int getCkdivend2(unsigned int chipid);
@@ -99,6 +104,9 @@ public:
     // -- JSON spelling is totGrade and toAGrade. Default 9 matches detector_status unset chips.
     int toTGrade{9};
     int toAGrade{9};
+    // -- 3 entries for each link
+    std::vector<double> medianHits;
+    std::vector<int> nPixNoHits;
   };
 
   const constants* getChipConstants(uint32_t chipid) const;
@@ -139,6 +147,8 @@ private:
     ",ui_SelFast,ui_timerend,ui_ckdivend,ui_ckdivend2"
     ",ui_vcal,ui_BLPix,ui_ThPix,ui_ThHigh,ui_ThLow,ui_ThHigh2,ui_ThLow2,ui_Baseline,ui_VDAC1,ui_ref_Vss"
     ",ui_totGrade,ui_toAGrade"
+    ",i_nlnk[,d_medianHits]"
+    ",i_nlnk[,i_nPixNoHits]"
   };
 
   std::map<uint32_t, constants> fMapConstants;
